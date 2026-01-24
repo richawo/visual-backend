@@ -1,0 +1,78 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export default defineSchema({
+  // Projects table - one entry per uploaded codebase
+  projects: defineTable({
+    name: v.string(),
+    uploadedAt: v.number(),
+    status: v.union(
+      v.literal("processing"),
+      v.literal("ready"),
+      v.literal("error")
+    ),
+    errorMessage: v.optional(v.string()),
+    fileCount: v.optional(v.number()),
+  }),
+
+  // Nodes table - each Convex function becomes a node
+  nodes: defineTable({
+    projectId: v.id("projects"),
+
+    // Identity
+    name: v.string(),
+    filePath: v.string(),
+    lineNumber: v.number(),
+
+    // Type classification
+    type: v.union(
+      v.literal("query"),
+      v.literal("mutation"),
+      v.literal("action"),
+      v.literal("internalQuery"),
+      v.literal("internalMutation"),
+      v.literal("internalAction"),
+      v.literal("helper")
+    ),
+
+    // React Flow positioning
+    position: v.object({
+      x: v.number(),
+      y: v.number(),
+    }),
+
+    // Optional metadata
+    description: v.optional(v.string()),
+    args: v.optional(v.string()),
+    returns: v.optional(v.string()),
+  }).index("by_project", ["projectId"]),
+
+  // Edges table - relationships between nodes
+  edges: defineTable({
+    projectId: v.id("projects"),
+
+    // Connection
+    sourceNodeId: v.id("nodes"),
+    targetNodeId: v.id("nodes"),
+
+    // Edge type
+    type: v.union(
+      v.literal("calls"),
+      v.literal("queries"),
+      v.literal("mutates"),
+      v.literal("schedules")
+    ),
+
+    // Optional label
+    label: v.optional(v.string()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_source", ["sourceNodeId"])
+    .index("by_target", ["targetNodeId"]),
+
+  // Store analyzed source code snippets
+  codeSnippets: defineTable({
+    nodeId: v.id("nodes"),
+    code: v.string(),
+  }).index("by_node", ["nodeId"]),
+});
