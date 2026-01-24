@@ -1,19 +1,197 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { useQuery } from "convex/react";
+import { useParams } from "next/navigation";
+import { useQuery, useMutation } from "convex/react";
+import { useEffect, useState, useCallback } from "react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import Link from "next/link";
 
+interface AnalysisState {
+  status: "idle" | "analyzing" | "saving" | "done" | "error";
+  message: string;
+  progress?: number;
+}
+
 export default function ProjectPage() {
   const params = useParams();
-  const router = useRouter();
   const projectId = params.id as Id<"projects">;
 
   const project = useQuery(api.projects.get, { id: projectId });
   const nodes = useQuery(api.nodes.listByProject, { projectId });
   const edges = useQuery(api.edges.listByProject, { projectId });
+
+  const updateProjectStatus = useMutation(api.projects.updateStatus);
+  const createNodes = useMutation(api.nodes.createMany);
+  const createEdges = useMutation(api.edges.createMany);
+  const createSnippets = useMutation(api.snippets.createMany);
+
+  const [analysisState, setAnalysisState] = useState<AnalysisState>({
+    status: "idle",
+    message: "",
+  });
+
+  const runAnalysis = useCallback(async () => {
+    // Check if files exist in sessionStorage
+    const filesJson = sessionStorage.getItem(`project-files-${projectId}`);
+    if (!filesJson) {
+      return; // No files to analyze
+    }
+
+    const files = JSON.parse(filesJson);
+
+    setAnalysisState({ status: "analyzing", message: "Parsing TypeScript files..." });
+
+    try {
+      // Call the analyze API
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Analysis failed");
+      }
+
+      const { result, summary } = await response.json();
+
+      setAnalysisState({
+        status: "saving",
+        message: `Found ${summary.totalFunctions} functions. Saving to database...`,
+      });
+
+      // Create a map to track node IDs by function identifier
+      const nodeIdMap = new Map<string, Id<"nodes">>();
+
+      // Prepare nodes for batch creation
+      const nodesToCreate = result.functions.map(
+        (fn: {
+          name: string;
+          filePath: string;
+          lineNumber: number;
+          type: string;
+          args?: string;
+          returns?: string;
+        }, index: number) => ({
+          projectId,
+          name: fn.name,
+          filePath: fn.filePath,
+          lineNumber: fn.lineNumber,
+          type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper",
+          position: {
+            x: (index % 4) * 250 + 100,
+            y: Math.floor(index / 4) * 150 + 100,
+          },
+          args: fn.args,
+          returns: fn.returns,
+        })
+      );
+
+      // Create all nodes
+      const nodeIds = await createNodes({ nodes: nodesToCreate });
+
+      // Map function identifiers to node IDs
+      result.functions.forEach(
+        (fn: { name: string; filePath: string }, index: number) => {
+          const key = `${fn.filePath}:${fn.name}`;
+          nodeIdMap.set(key, nodeIds[index] as Id<"nodes">);
+
+          // Also map by module:function format (e.g., "users:get")
+          const moduleName = fn.filePath
+            .replace("convex/", "")
+            .replace(".ts", "")
+            .replace(".tsx", "");
+          nodeIdMap.set(`${moduleName}:${fn.name}`, nodeIds[index] as Id<"nodes">);
+        }
+      );
+
+      // Create edges from function calls
+      const edgesToCreate: {
+        projectId: Id<"projects">;
+        sourceNodeId: Id<"nodes">;
+        targetNodeId: Id<"nodes">;
+        type: "calls" | "queries" | "mutates" | "schedules";
+        label?: string;
+      }[] = [];
+
+      for (const call of result.calls) {
+        // Find source node
+        const sourceKey = `${call.filePath}:${call.from}`;
+        const sourceNodeId = nodeIdMap.get(sourceKey);
+
+        // Parse target reference (e.g., "api.users.get" or "internal.notifications.create")
+        const targetMatch = call.to.match(/^(?:api|internal)\.(\w+)\.(\w+)$/);
+        if (targetMatch && sourceNodeId) {
+          const [, module, funcName] = targetMatch;
+          const targetKey = `${module}:${funcName}`;
+          const targetNodeId = nodeIdMap.get(targetKey);
+
+          if (targetNodeId) {
+            edgesToCreate.push({
+              projectId,
+              sourceNodeId,
+              targetNodeId,
+              type: call.type === "scheduler" ? "schedules" : "calls",
+              label: call.type,
+            });
+          }
+        }
+      }
+
+      if (edgesToCreate.length > 0) {
+        await createEdges({ edges: edgesToCreate });
+      }
+
+      // Create code snippets
+      const snippetsToCreate = result.functions.map(
+        (fn: { code: string }, index: number) => ({
+          nodeId: nodeIds[index] as Id<"nodes">,
+          code: fn.code,
+        })
+      );
+
+      if (snippetsToCreate.length > 0) {
+        await createSnippets({ snippets: snippetsToCreate });
+      }
+
+      // Update project status
+      await updateProjectStatus({
+        id: projectId,
+        status: "ready",
+        fileCount: summary.files.length,
+      });
+
+      // Clear sessionStorage
+      sessionStorage.removeItem(`project-files-${projectId}`);
+
+      setAnalysisState({
+        status: "done",
+        message: `Analysis complete! Found ${summary.totalFunctions} functions.`,
+      });
+    } catch (error) {
+      console.error("Analysis error:", error);
+
+      await updateProjectStatus({
+        id: projectId,
+        status: "error",
+        errorMessage: error instanceof Error ? error.message : "Analysis failed",
+      });
+
+      setAnalysisState({
+        status: "error",
+        message: error instanceof Error ? error.message : "Analysis failed",
+      });
+    }
+  }, [projectId, createNodes, createEdges, createSnippets, updateProjectStatus]);
+
+  // Run analysis when component mounts and project is processing
+  useEffect(() => {
+    if (project?.status === "processing" && analysisState.status === "idle") {
+      runAnalysis();
+    }
+  }, [project?.status, analysisState.status, runAnalysis]);
 
   // Loading state
   if (project === undefined) {
@@ -49,6 +227,9 @@ export default function ProjectPage() {
     );
   }
 
+  const isAnalyzing =
+    analysisState.status === "analyzing" || analysisState.status === "saving";
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
       {/* Header */}
@@ -80,7 +261,9 @@ export default function ProjectPage() {
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {project.fileCount
                   ? `${project.fileCount} files analyzed`
-                  : "Processing..."}
+                  : isAnalyzing
+                    ? analysisState.message
+                    : "Processing..."}
               </p>
             </div>
           </div>
@@ -95,7 +278,7 @@ export default function ProjectPage() {
                     : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
               }`}
             >
-              {project.status}
+              {isAnalyzing ? analysisState.status : project.status}
             </span>
           </div>
         </div>
@@ -103,17 +286,18 @@ export default function ProjectPage() {
 
       {/* Main content */}
       <main className="p-6">
-        {project.status === "processing" ? (
+        {project.status === "processing" || isAnalyzing ? (
           <div className="mx-auto max-w-md pt-20 text-center">
             <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-zinc-200 border-t-blue-600 dark:border-zinc-700 dark:border-t-blue-400" />
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-              Analyzing your backend...
+              {analysisState.status === "analyzing"
+                ? "Analyzing your backend..."
+                : analysisState.status === "saving"
+                  ? "Saving results..."
+                  : "Processing..."}
             </h2>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-              Parsing TypeScript files and building the function graph.
-            </p>
-            <p className="mt-4 text-sm text-zinc-500">
-              Analysis engine coming in Phase 4
+              {analysisState.message || "Parsing TypeScript files and building the function graph."}
             </p>
           </div>
         ) : project.status === "error" ? (
@@ -152,7 +336,7 @@ export default function ProjectPage() {
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
                 Analysis Complete
               </h2>
-              <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800">
                   <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
                     {nodes?.length ?? 0}
@@ -169,7 +353,79 @@ export default function ProjectPage() {
                     Connections
                   </p>
                 </div>
+                <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/30">
+                  <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                    {nodes?.filter((n) => n.type === "query").length ?? 0}
+                  </p>
+                  <p className="text-sm text-blue-600 dark:text-blue-400">
+                    Queries
+                  </p>
+                </div>
+                <div className="rounded-lg bg-orange-50 p-4 dark:bg-orange-900/30">
+                  <p className="text-2xl font-bold text-orange-700 dark:text-orange-300">
+                    {nodes?.filter((n) => n.type === "mutation").length ?? 0}
+                  </p>
+                  <p className="text-sm text-orange-600 dark:text-orange-400">
+                    Mutations
+                  </p>
+                </div>
               </div>
+
+              {/* Function list */}
+              {nodes && nodes.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="mb-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    Detected Functions
+                  </h3>
+                  <div className="max-h-64 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-zinc-100 dark:bg-zinc-800">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
+                            Name
+                          </th>
+                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
+                            Type
+                          </th>
+                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
+                            File
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
+                        {nodes.map((node) => (
+                          <tr
+                            key={node._id}
+                            className="hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                          >
+                            <td className="px-4 py-2 font-mono text-zinc-900 dark:text-zinc-100">
+                              {node.name}
+                            </td>
+                            <td className="px-4 py-2">
+                              <span
+                                className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                  node.type === "query"
+                                    ? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"
+                                    : node.type === "mutation"
+                                      ? "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300"
+                                      : node.type === "action"
+                                        ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                                        : "bg-zinc-100 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300"
+                                }`}
+                              >
+                                {node.type}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2 text-zinc-500 dark:text-zinc-400">
+                              {node.filePath}:{node.lineNumber}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Placeholder for React Flow diagram */}
