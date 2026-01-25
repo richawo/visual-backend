@@ -6,6 +6,8 @@ import { useEffect, useState, useCallback } from "react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import Link from "next/link";
+import { calculateNodePositions, buildGraph } from "@/lib/graph";
+import { FlowDiagram } from "@/components/flow";
 
 interface AnalysisState {
   status: "idle" | "analyzing" | "saving" | "done" | "error";
@@ -25,11 +27,27 @@ export default function ProjectPage() {
   const createNodes = useMutation(api.nodes.createMany);
   const createEdges = useMutation(api.edges.createMany);
   const createSnippets = useMutation(api.snippets.createMany);
+  const updateNodePosition = useMutation(api.nodes.updatePosition);
 
   const [analysisState, setAnalysisState] = useState<AnalysisState>({
     status: "idle",
     message: "",
   });
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  // Build the graph from Convex data
+  const graph = nodes && edges ? buildGraph(nodes, edges, false) : null;
+
+  // Handle node position changes (persist to DB)
+  const handleNodePositionChange = useCallback(
+    async (nodeId: string, position: { x: number; y: number }) => {
+      await updateNodePosition({
+        id: nodeId as Id<"nodes">,
+        position,
+      });
+    },
+    [updateNodePosition]
+  );
 
   const runAnalysis = useCallback(async () => {
     // Check if files exist in sessionStorage
@@ -65,6 +83,9 @@ export default function ProjectPage() {
       // Create a map to track node IDs by function identifier
       const nodeIdMap = new Map<string, Id<"nodes">>();
 
+      // Calculate positions using dagre layout
+      const positions = calculateNodePositions(result.functions, result.calls);
+
       // Prepare nodes for batch creation
       const nodesToCreate = result.functions.map(
         (fn: {
@@ -74,19 +95,21 @@ export default function ProjectPage() {
           type: string;
           args?: string;
           returns?: string;
-        }, index: number) => ({
-          projectId,
-          name: fn.name,
-          filePath: fn.filePath,
-          lineNumber: fn.lineNumber,
-          type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper",
-          position: {
-            x: (index % 4) * 250 + 100,
-            y: Math.floor(index / 4) * 150 + 100,
-          },
-          args: fn.args,
-          returns: fn.returns,
-        })
+        }) => {
+          const key = `${fn.filePath}:${fn.name}`;
+          const position = positions.get(key) || { x: 100, y: 100 };
+
+          return {
+            projectId,
+            name: fn.name,
+            filePath: fn.filePath,
+            lineNumber: fn.lineNumber,
+            type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper",
+            position,
+            args: fn.args,
+            returns: fn.returns,
+          };
+        }
       );
 
       // Create all nodes
@@ -99,11 +122,13 @@ export default function ProjectPage() {
           nodeIdMap.set(key, nodeIds[index] as Id<"nodes">);
 
           // Also map by module:function format (e.g., "users:get")
+          // Handle paths like "/convex/users.ts" or "convex/users.ts"
           const moduleName = fn.filePath
-            .replace("convex/", "")
-            .replace(".ts", "")
-            .replace(".tsx", "");
+            .replace(/^\/?(convex\/)?/, "") // Remove leading slash and convex/
+            .replace(/\.(ts|tsx)$/, "");     // Remove extension
           nodeIdMap.set(`${moduleName}:${fn.name}`, nodeIds[index] as Id<"nodes">);
+
+          console.log(`Mapped: ${key} and ${moduleName}:${fn.name}`);
         }
       );
 
@@ -116,6 +141,10 @@ export default function ProjectPage() {
         label?: string;
       }[] = [];
 
+      console.log("=== EDGE CREATION DEBUG ===");
+      console.log("Total calls to process:", result.calls.length);
+      console.log("Node ID map keys:", Array.from(nodeIdMap.keys()));
+
       for (const call of result.calls) {
         // Find source node
         const sourceKey = `${call.filePath}:${call.from}`;
@@ -123,10 +152,16 @@ export default function ProjectPage() {
 
         // Parse target reference (e.g., "api.users.get" or "internal.notifications.create")
         const targetMatch = call.to.match(/^(?:api|internal)\.(\w+)\.(\w+)$/);
+
+        console.log(`Call: ${call.from} -> ${call.to}`);
+        console.log(`  Source key: ${sourceKey}, found: ${!!sourceNodeId}`);
+
         if (targetMatch && sourceNodeId) {
           const [, module, funcName] = targetMatch;
           const targetKey = `${module}:${funcName}`;
           const targetNodeId = nodeIdMap.get(targetKey);
+
+          console.log(`  Target key: ${targetKey}, found: ${!!targetNodeId}`);
 
           if (targetNodeId) {
             edgesToCreate.push({
@@ -137,8 +172,13 @@ export default function ProjectPage() {
               label: call.type,
             });
           }
+        } else {
+          console.log(`  No target match or no source node`);
         }
       }
+
+      console.log("Edges to create:", edgesToCreate.length);
+      console.log("===========================");
 
       if (edgesToCreate.length > 0) {
         await createEdges({ edges: edgesToCreate });
@@ -428,26 +468,17 @@ export default function ProjectPage() {
               )}
             </div>
 
-            {/* Placeholder for React Flow diagram */}
-            <div className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex h-[500px] items-center justify-center text-zinc-500 dark:text-zinc-400">
-                <div className="text-center">
-                  <svg
-                    className="mx-auto mb-4 h-12 w-12"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.5}
-                      d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"
-                    />
-                  </svg>
-                  <p className="font-medium">React Flow visualization</p>
-                  <p className="text-sm">Coming in Phase 7</p>
-                </div>
+            {/* React Flow Diagram */}
+            <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="h-[600px]">
+                {graph && (
+                  <FlowDiagram
+                    initialNodes={graph.nodes}
+                    initialEdges={graph.edges}
+                    onNodeClick={setSelectedNodeId}
+                    onNodePositionChange={handleNodePositionChange}
+                  />
+                )}
               </div>
             </div>
           </div>

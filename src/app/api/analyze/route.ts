@@ -17,6 +17,15 @@ export async function POST(request: NextRequest) {
     const result = analyzeConvexProject(files);
     const summary = getAnalysisSummary(result);
 
+    // Debug logging
+    console.log("=== ANALYSIS DEBUG ===");
+    console.log("Files analyzed:", files.map(f => f.path));
+    console.log("Functions found:", result.functions.length);
+    console.log("Calls found:", result.calls.length);
+    console.log("Calls:", JSON.stringify(result.calls, null, 2));
+    console.log("Errors:", result.errors);
+    console.log("======================");
+
     return NextResponse.json({
       success: true,
       result,
