@@ -95,6 +95,7 @@ function FlowDiagramInner({
       internalAction: "#c084fc",
       httpAction: "#22c55e",
       helper: "#71717a",
+      component: "#06b6d4", // cyan-500 for UI components
     };
     return colors[type] || colors.helper;
   };

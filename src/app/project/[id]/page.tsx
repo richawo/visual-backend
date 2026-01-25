@@ -9,6 +9,7 @@ import Link from "next/link";
 import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, getFileGroups } from "@/lib/graph";
 import { FlowDiagram, ViewToggle, type ViewMode } from "@/components/flow";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { NodeDetails } from "@/components/nodes/NodeDetails";
 
 interface AnalysisState {
   status: "idle" | "analyzing" | "saving" | "done" | "error";
@@ -35,8 +36,32 @@ export default function ProjectPage() {
     message: "",
   });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("grouped");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  // Handle node click - show details panel for non-group nodes
+  const handleNodeClick = useCallback((nodeId: string) => {
+    // Don't show details for group nodes
+    if (nodeId.startsWith("group-")) {
+      return;
+    }
+    setSelectedNodeId(nodeId);
+    setShowDetails(true);
+  }, []);
+
+  // Handle closing the details panel
+  const handleCloseDetails = useCallback(() => {
+    setShowDetails(false);
+  }, []);
+
+  // Handle navigating to a node from the details panel
+  const handleNavigateToNode = useCallback((nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    // If in grouped view, might need to expand the group containing this node
+    // For now, switch to expanded view for simplicity
+    setViewMode("expanded");
+  }, []);
 
   // Handle view mode change
   const handleViewModeChange = useCallback((mode: ViewMode) => {
@@ -178,7 +203,7 @@ export default function ProjectPage() {
             name: fn.name,
             filePath: fn.filePath,
             lineNumber: fn.lineNumber,
-            type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper",
+            type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper" | "component",
             position,
             args: fn.args,
             returns: fn.returns,
@@ -209,7 +234,7 @@ export default function ProjectPage() {
         projectId: Id<"projects">;
         sourceNodeId: Id<"nodes">;
         targetNodeId: Id<"nodes">;
-        type: "calls" | "queries" | "mutates" | "schedules";
+        type: "calls" | "queries" | "mutates" | "schedules" | "uses";
         label?: string;
       }[] = [];
 
@@ -252,6 +277,63 @@ export default function ProjectPage() {
 
       if (snippetsToCreate.length > 0) {
         await createSnippets({ snippets: snippetsToCreate });
+      }
+
+      // Create component nodes (UI components that use Convex hooks)
+      if (result.components && result.components.length > 0) {
+        const componentNodesToCreate = result.components.map(
+          (comp: { name: string; filePath: string; lineNumber: number }, index: number) => ({
+            projectId,
+            name: comp.name,
+            filePath: comp.filePath,
+            lineNumber: comp.lineNumber,
+            type: "component" as const,
+            position: { x: -300, y: index * 120 }, // Position components to the left
+          })
+        );
+
+        const componentNodeIds = await createNodes({ nodes: componentNodesToCreate });
+
+        // Map component names to node IDs
+        const componentIdMap = new Map<string, Id<"nodes">>();
+        result.components.forEach(
+          (comp: { name: string; filePath: string }, index: number) => {
+            const key = `${comp.filePath}:${comp.name}`;
+            componentIdMap.set(key, componentNodeIds[index] as Id<"nodes">);
+          }
+        );
+
+        // Create edges from components to backend functions
+        if (result.componentCalls && result.componentCalls.length > 0) {
+          const componentEdgesToCreate: typeof edgesToCreate = [];
+
+          for (const call of result.componentCalls) {
+            const componentKey = `${call.componentFile}:${call.componentName}`;
+            const componentNodeId = componentIdMap.get(componentKey);
+
+            // Parse API reference (e.g., "api.users.get")
+            const apiMatch = call.apiReference.match(/^api\.(\w+)\.(\w+)/);
+            if (apiMatch && componentNodeId) {
+              const [, module, funcName] = apiMatch;
+              const targetKey = `${module}:${funcName}`;
+              const targetNodeId = nodeIdMap.get(targetKey);
+
+              if (targetNodeId) {
+                componentEdgesToCreate.push({
+                  projectId,
+                  sourceNodeId: componentNodeId,
+                  targetNodeId,
+                  type: "uses",
+                  label: call.hookType,
+                });
+              }
+            }
+          }
+
+          if (componentEdgesToCreate.length > 0) {
+            await createEdges({ edges: componentEdgesToCreate });
+          }
+        }
       }
 
       // Update project status
@@ -429,7 +511,7 @@ export default function ProjectPage() {
             </Link>
           </div>
         ) : (
-          <div className="mx-auto max-w-4xl">
+          <div className="mx-auto max-w-7xl">
             <div className="mb-6 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
                 Analysis Complete
@@ -526,52 +608,67 @@ export default function ProjectPage() {
               )}
             </div>
 
-            {/* React Flow Diagram */}
-            <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-              {/* View Controls */}
-              <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-                <div className="flex items-center gap-4">
-                  <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
-                  {(expandedGroups.size > 0 || viewMode === "expanded") && (
-                    <Breadcrumbs
-                      items={breadcrumbItems}
-                      onNavigate={handleBreadcrumbNavigate}
+            {/* React Flow Diagram with optional details panel */}
+            <div className="flex gap-4">
+              {/* Main diagram */}
+              <div className={`overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 transition-all ${showDetails ? "flex-1" : "w-full"}`}>
+                {/* View Controls */}
+                <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                  <div className="flex items-center gap-4">
+                    <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
+                    {(expandedGroups.size > 0 || viewMode === "expanded") && (
+                      <Breadcrumbs
+                        items={breadcrumbItems}
+                        onNavigate={handleBreadcrumbNavigate}
+                      />
+                    )}
+                  </div>
+                  {expandedGroups.size > 0 && (
+                    <button
+                      onClick={handleCollapseAll}
+                      className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      <svg
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                        />
+                      </svg>
+                      Reset View
+                    </button>
+                  )}
+                </div>
+                <div className="h-[600px]">
+                  {graph && (
+                    <FlowDiagram
+                      initialNodes={graph.nodes}
+                      initialEdges={graph.edges}
+                      onNodeClick={handleNodeClick}
+                      onNodeDoubleClick={handleNodeDoubleClick}
+                      onNodePositionChange={handleNodePositionChange}
                     />
                   )}
                 </div>
-                {expandedGroups.size > 0 && (
-                  <button
-                    onClick={handleCollapseAll}
-                    className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                      />
-                    </svg>
-                    Reset View
-                  </button>
-                )}
               </div>
-              <div className="h-[600px]">
-                {graph && (
-                  <FlowDiagram
-                    initialNodes={graph.nodes}
-                    initialEdges={graph.edges}
-                    onNodeClick={setSelectedNodeId}
-                    onNodeDoubleClick={handleNodeDoubleClick}
-                    onNodePositionChange={handleNodePositionChange}
+
+              {/* Details panel */}
+              {showDetails && (
+                <div className="w-96 flex-shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                  <NodeDetails
+                    nodeId={selectedNodeId as Id<"nodes"> | null}
+                    projectId={projectId}
+                    onClose={handleCloseDetails}
+                    onNavigateToNode={handleNavigateToNode}
                   />
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         )}

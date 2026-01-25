@@ -9,7 +9,8 @@ export type ConvexNodeType =
   | "internalMutation"
   | "internalAction"
   | "httpAction"
-  | "helper";
+  | "helper"
+  | "component"; // UI component that uses Convex hooks
 
 // Data stored in each React Flow node
 export interface ConvexNodeData extends Record<string, unknown> {
@@ -26,7 +27,7 @@ export interface ConvexNodeData extends Record<string, unknown> {
 export type ConvexNode = Node<ConvexNodeData, ConvexNodeType>;
 
 // Edge types
-export type ConvexEdgeType = "calls" | "queries" | "mutates" | "schedules";
+export type ConvexEdgeType = "calls" | "queries" | "mutates" | "schedules" | "uses";
 
 // Data stored in each React Flow edge
 export interface ConvexEdgeData extends Record<string, unknown> {
@@ -79,6 +80,11 @@ export const NODE_COLORS: Record<ConvexNodeType, { bg: string; border: string; t
     border: "border-zinc-300 dark:border-zinc-700",
     text: "text-zinc-600 dark:text-zinc-400",
   },
+  component: {
+    bg: "bg-cyan-50 dark:bg-cyan-950",
+    border: "border-cyan-300 dark:border-cyan-700",
+    text: "text-cyan-700 dark:text-cyan-300",
+  },
 };
 
 // Edge styles
@@ -99,6 +105,11 @@ export const EDGE_STYLES: Record<ConvexEdgeType, { stroke: string; strokeDasharr
     stroke: "#8b5cf6", // purple-500
     strokeDasharray: "5,5",
     animated: true,
+  },
+  uses: {
+    stroke: "#06b6d4", // cyan-500
+    strokeDasharray: "3,3",
+    animated: false,
   },
 };
 

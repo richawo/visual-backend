@@ -36,18 +36,27 @@ export function UploadZone() {
         );
       }
 
-      // Filter to only TypeScript files in convex folder
-      const tsFiles = convexFiles.filter(
+      // Filter to only TypeScript files in convex folder (for validation)
+      const convexTsFiles = convexFiles.filter(
         (f) =>
           (f.path.endsWith(".ts") || f.path.endsWith(".tsx")) &&
           !f.path.includes("_generated")
       );
 
-      if (tsFiles.length === 0) {
+      if (convexTsFiles.length === 0) {
         throw new Error(
           "No TypeScript files found in convex/ folder (excluding _generated)."
         );
       }
+
+      // Get ALL TypeScript files (including frontend) for analysis
+      // The frontend parser will find React components with Convex hooks
+      const allTsFiles = files.filter(
+        (f) =>
+          (f.path.endsWith(".ts") || f.path.endsWith(".tsx")) &&
+          !f.path.includes("_generated") &&
+          !f.path.includes("node_modules")
+      );
 
       setStatus("uploading");
 
@@ -58,7 +67,7 @@ export function UploadZone() {
       // (In production, you'd upload to Convex file storage)
       sessionStorage.setItem(
         `project-files-${projectId}`,
-        JSON.stringify(tsFiles)
+        JSON.stringify(allTsFiles)
       );
 
       return projectId;

@@ -84,6 +84,14 @@ const nodeStyles: Record<
     badgeText: "text-white",
     icon: "fn",
   },
+  component: {
+    bg: "bg-cyan-50 dark:bg-cyan-950/50",
+    border: "border-cyan-300 dark:border-cyan-600",
+    text: "text-cyan-900 dark:text-cyan-100",
+    badge: "bg-cyan-500",
+    badgeText: "text-white",
+    icon: "UI",
+  },
 };
 
 export function BaseNode({ data, selected }: BaseNodeProps) {

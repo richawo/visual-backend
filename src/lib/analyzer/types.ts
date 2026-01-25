@@ -45,5 +45,24 @@ export interface AnalysisResult {
   functions: AnalyzedFunction[];
   calls: FunctionCall[];
   dbOperations: DbOperation[];
+  components: AnalyzedComponent[];
+  componentCalls: ComponentCall[];
   errors: string[];
+}
+
+// UI Component that uses Convex hooks
+export interface AnalyzedComponent {
+  name: string;
+  filePath: string;
+  lineNumber: number;
+  type: "component"; // React component
+}
+
+// A hook call from a component to a Convex function
+export interface ComponentCall {
+  componentName: string;
+  componentFile: string;
+  hookType: "useQuery" | "useMutation" | "useAction";
+  apiReference: string; // e.g., "api.users.get"
+  lineNumber: number;
 }

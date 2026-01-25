@@ -6,11 +6,13 @@ const legendItems = [
   { type: "action", label: "Action", color: "bg-purple-500" },
   { type: "internal", label: "Internal", color: "bg-zinc-400", dashed: true },
   { type: "http", label: "HTTP", color: "bg-green-500" },
+  { type: "component", label: "Component", color: "bg-cyan-500" },
 ];
 
 const edgeItems = [
   { label: "Calls", style: "solid" },
   { label: "Schedules", style: "dashed" },
+  { label: "Uses (UI)", style: "dotted", color: "bg-cyan-400" },
 ];
 
 export function FlowLegend() {

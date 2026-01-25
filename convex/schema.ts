@@ -15,7 +15,7 @@ export default defineSchema({
     fileCount: v.optional(v.number()),
   }),
 
-  // Nodes table - each Convex function becomes a node
+  // Nodes table - each Convex function or UI component becomes a node
   nodes: defineTable({
     projectId: v.id("projects"),
 
@@ -32,7 +32,8 @@ export default defineSchema({
       v.literal("internalQuery"),
       v.literal("internalMutation"),
       v.literal("internalAction"),
-      v.literal("helper")
+      v.literal("helper"),
+      v.literal("component") // UI component that uses Convex hooks
     ),
 
     // React Flow positioning
@@ -60,7 +61,8 @@ export default defineSchema({
       v.literal("calls"),
       v.literal("queries"),
       v.literal("mutates"),
-      v.literal("schedules")
+      v.literal("schedules"),
+      v.literal("uses") // Component uses a Convex function via hook
     ),
 
     // Optional label

@@ -2,16 +2,20 @@ import { Project } from "ts-morph";
 import { findConvexFunctions } from "./function-finder";
 import { findFunctionCalls } from "./call-resolver";
 import { findDbOperations } from "./db-detector";
+import { parseFrontendFiles } from "./frontend-parser";
 import { FileEntry, AnalysisResult } from "./types";
 
 /**
  * Analyze a collection of TypeScript files from a Convex backend
+ * Also parses frontend files to find useQuery/useMutation/useAction calls
  */
 export function analyzeConvexProject(files: FileEntry[]): AnalysisResult {
   const result: AnalysisResult = {
     functions: [],
     calls: [],
     dbOperations: [],
+    components: [],
+    componentCalls: [],
     errors: [],
   };
 
@@ -47,7 +51,7 @@ export function analyzeConvexProject(files: FileEntry[]): AnalysisResult {
     }
   }
 
-  // Analyze each source file
+  // Analyze each source file in the convex folder
   for (const sourceFile of project.getSourceFiles()) {
     const filePath = sourceFile.getFilePath();
 
@@ -68,6 +72,17 @@ export function analyzeConvexProject(files: FileEntry[]): AnalysisResult {
         `Error analyzing ${filePath}: ${error instanceof Error ? error.message : "Unknown error"}`
       );
     }
+  }
+
+  // Parse frontend files to find UI -> Backend connections
+  try {
+    const frontendResult = parseFrontendFiles(project, files);
+    result.components.push(...frontendResult.components);
+    result.componentCalls.push(...frontendResult.componentCalls);
+  } catch (error) {
+    result.errors.push(
+      `Error parsing frontend files: ${error instanceof Error ? error.message : "Unknown error"}`
+    );
   }
 
   return result;
@@ -101,6 +116,8 @@ export function getAnalysisSummary(result: AnalysisResult): {
   byType: Record<string, number>;
   totalCalls: number;
   totalDbOperations: number;
+  totalComponents: number;
+  totalComponentCalls: number;
   files: string[];
 } {
   const byType: Record<string, number> = {};
@@ -116,6 +133,8 @@ export function getAnalysisSummary(result: AnalysisResult): {
     byType,
     totalCalls: result.calls.length,
     totalDbOperations: result.dbOperations.length,
+    totalComponents: result.components?.length || 0,
+    totalComponentCalls: result.componentCalls?.length || 0,
     files: Array.from(files),
   };
 }

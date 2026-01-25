@@ -40,7 +40,8 @@ export const create = mutation({
       v.literal("calls"),
       v.literal("queries"),
       v.literal("mutates"),
-      v.literal("schedules")
+      v.literal("schedules"),
+      v.literal("uses")
     ),
     label: v.optional(v.string()),
   },
@@ -60,7 +61,8 @@ export const createMany = mutation({
           v.literal("calls"),
           v.literal("queries"),
           v.literal("mutates"),
-          v.literal("schedules")
+          v.literal("schedules"),
+          v.literal("uses")
         ),
         label: v.optional(v.string()),
       })

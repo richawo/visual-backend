@@ -224,6 +224,7 @@ export function buildGroupedGraph(
       internalAction: 0,
       httpAction: 0,
       helper: 0,
+      component: 0,
     };
 
     for (const node of nodes) {
@@ -355,6 +356,7 @@ export function buildPartiallyExpandedGraph(
         internalAction: 0,
         httpAction: 0,
         helper: 0,
+        component: 0,
       };
 
       for (const node of nodes) {

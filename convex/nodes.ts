@@ -31,7 +31,8 @@ export const create = mutation({
       v.literal("internalQuery"),
       v.literal("internalMutation"),
       v.literal("internalAction"),
-      v.literal("helper")
+      v.literal("helper"),
+      v.literal("component")
     ),
     position: v.object({
       x: v.number(),
@@ -61,7 +62,8 @@ export const createMany = mutation({
           v.literal("internalQuery"),
           v.literal("internalMutation"),
           v.literal("internalAction"),
-          v.literal("helper")
+          v.literal("helper"),
+          v.literal("component")
         ),
         position: v.object({
           x: v.number(),

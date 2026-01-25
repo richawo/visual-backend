@@ -15,6 +15,7 @@ export const nodeTypes: NodeTypes = {
   internalAction: BaseNode,
   httpAction: BaseNode,
   helper: BaseNode,
+  component: BaseNode, // UI component
   // Group node for collapsed file view
   group: GroupNode,
 };
