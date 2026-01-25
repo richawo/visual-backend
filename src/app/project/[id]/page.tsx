@@ -2,12 +2,13 @@
 
 import { useParams } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import Link from "next/link";
-import { calculateNodePositions, buildGraph } from "@/lib/graph";
-import { FlowDiagram } from "@/components/flow";
+import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, getFileGroups } from "@/lib/graph";
+import { FlowDiagram, ViewToggle, type ViewMode } from "@/components/flow";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 
 interface AnalysisState {
   status: "idle" | "analyzing" | "saving" | "done" | "error";
@@ -34,9 +35,82 @@ export default function ProjectPage() {
     message: "",
   });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>("grouped");
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
-  // Build the graph from Convex data
-  const graph = nodes && edges ? buildGraph(nodes, edges, false) : null;
+  // Handle view mode change
+  const handleViewModeChange = useCallback((mode: ViewMode) => {
+    setViewMode(mode);
+    if (mode === "expanded") {
+      setExpandedGroups(new Set()); // Clear expanded groups when showing all
+    }
+  }, []);
+
+  // Handle group expansion
+  const handleExpandGroup = useCallback((groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      next.add(groupId);
+      return next;
+    });
+  }, []);
+
+  // Handle node double-click (expand group nodes)
+  const handleNodeDoubleClick = useCallback((nodeId: string, nodeType: string) => {
+    if (nodeType === "group") {
+      handleExpandGroup(nodeId);
+    }
+  }, [handleExpandGroup]);
+
+  // Handle collapse all (return to grouped view)
+  const handleCollapseAll = useCallback(() => {
+    setExpandedGroups(new Set());
+    setViewMode("grouped");
+  }, []);
+
+  // Build breadcrumb items
+  const breadcrumbItems = useMemo(() => {
+    const items = [{ id: "root", label: "All Files" }];
+
+    if (viewMode === "expanded" || expandedGroups.size > 0) {
+      if (nodes) {
+        const groups = getFileGroups(nodes);
+        for (const groupId of expandedGroups) {
+          const group = groups.find((g) => g.id === groupId);
+          if (group) {
+            items.push({ id: groupId, label: group.label });
+          }
+        }
+      }
+    }
+
+    return items;
+  }, [viewMode, expandedGroups, nodes]);
+
+  // Handle breadcrumb navigation
+  const handleBreadcrumbNavigate = useCallback((id: string) => {
+    if (id === "root") {
+      handleCollapseAll();
+    } else {
+      // Keep only this group expanded
+      setExpandedGroups(new Set([id]));
+    }
+  }, [handleCollapseAll]);
+
+  // Build the graph based on view mode
+  const graph = useMemo(() => {
+    if (!nodes || !edges) return null;
+
+    if (viewMode === "expanded") {
+      return buildGraph(nodes, edges, false);
+    }
+
+    if (expandedGroups.size > 0) {
+      return buildPartiallyExpandedGraph(nodes, edges, expandedGroups);
+    }
+
+    return buildGroupedGraph(nodes, edges);
+  }, [nodes, edges, viewMode, expandedGroups]);
 
   // Handle node position changes (persist to DB)
   const handleNodePositionChange = useCallback(
@@ -454,12 +528,46 @@ export default function ProjectPage() {
 
             {/* React Flow Diagram */}
             <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+              {/* View Controls */}
+              <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                <div className="flex items-center gap-4">
+                  <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
+                  {(expandedGroups.size > 0 || viewMode === "expanded") && (
+                    <Breadcrumbs
+                      items={breadcrumbItems}
+                      onNavigate={handleBreadcrumbNavigate}
+                    />
+                  )}
+                </div>
+                {expandedGroups.size > 0 && (
+                  <button
+                    onClick={handleCollapseAll}
+                    className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                      />
+                    </svg>
+                    Reset View
+                  </button>
+                )}
+              </div>
               <div className="h-[600px]">
                 {graph && (
                   <FlowDiagram
                     initialNodes={graph.nodes}
                     initialEdges={graph.edges}
                     onNodeClick={setSelectedNodeId}
+                    onNodeDoubleClick={handleNodeDoubleClick}
                     onNodePositionChange={handleNodePositionChange}
                   />
                 )}

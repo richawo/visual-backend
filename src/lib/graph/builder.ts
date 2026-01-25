@@ -1,7 +1,10 @@
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { ConvexNode, ConvexEdge, ConvexNodeType, ConvexEdgeType } from "./types";
+import type { GroupNodeData } from "@/components/nodes/GroupNode";
+import type { Node, Edge } from "@xyflow/react";
 import { EDGE_STYLES } from "./types";
 import { autoLayout } from "./layout";
+import { groupNodesByFile, getFileName } from "./grouper";
 
 type NodeDoc = Doc<"nodes">;
 type EdgeDoc = Doc<"edges">;
@@ -185,4 +188,250 @@ export function getGraphStats(nodes: ConvexNode[], edges: ConvexEdge[]) {
     nodesByFile: byFile,
     edgesByType,
   };
+}
+
+// Type for group nodes
+export type GroupNode = Node<GroupNodeData, "group">;
+
+/**
+ * Build a grouped view where files are collapsed into single nodes
+ */
+export function buildGroupedGraph(
+  nodeDocs: NodeDoc[],
+  edgeDocs: EdgeDoc[]
+): { nodes: (ConvexNode | GroupNode)[]; edges: ConvexEdge[] } {
+  // Build the regular nodes first
+  const allNodes = buildNodes(nodeDocs);
+
+  // Group nodes by file
+  const grouped = groupNodesByFile(allNodes);
+
+  // Create group nodes
+  const groupNodes: GroupNode[] = [];
+  const nodeIdToGroupId = new Map<string, string>();
+
+  let xOffset = 0;
+  for (const [filePath, nodes] of grouped) {
+    const groupId = `group-${filePath}`;
+
+    // Count function types in this group
+    const typeCounts: Record<ConvexNodeType, number> = {
+      query: 0,
+      mutation: 0,
+      action: 0,
+      internalQuery: 0,
+      internalMutation: 0,
+      internalAction: 0,
+      httpAction: 0,
+      helper: 0,
+    };
+
+    for (const node of nodes) {
+      typeCounts[node.data.type]++;
+      nodeIdToGroupId.set(node.id, groupId);
+    }
+
+    groupNodes.push({
+      id: groupId,
+      type: "group",
+      position: { x: xOffset, y: 0 },
+      data: {
+        label: getFileName(filePath),
+        filePath,
+        functionCount: nodes.length,
+        nodeIds: nodes.map((n) => n.id),
+        typeCounts,
+      },
+    });
+
+    xOffset += 320; // Space between group nodes
+  }
+
+  // Build edges between groups (aggregate edges)
+  const groupEdges: ConvexEdge[] = [];
+  const seenEdges = new Set<string>();
+
+  for (const edgeDoc of edgeDocs) {
+    const sourceGroupId = nodeIdToGroupId.get(edgeDoc.sourceNodeId);
+    const targetGroupId = nodeIdToGroupId.get(edgeDoc.targetNodeId);
+
+    // Only add edge if connecting different groups
+    if (sourceGroupId && targetGroupId && sourceGroupId !== targetGroupId) {
+      const edgeKey = `${sourceGroupId}-${targetGroupId}`;
+
+      if (!seenEdges.has(edgeKey)) {
+        seenEdges.add(edgeKey);
+
+        // Count how many edges exist between these groups
+        const count = edgeDocs.filter((e) => {
+          const sGroup = nodeIdToGroupId.get(e.sourceNodeId);
+          const tGroup = nodeIdToGroupId.get(e.targetNodeId);
+          return sGroup === sourceGroupId && tGroup === targetGroupId;
+        }).length;
+
+        groupEdges.push({
+          id: `group-edge-${groupEdges.length}`,
+          source: sourceGroupId,
+          target: targetGroupId,
+          type: "smoothstep",
+          animated: false,
+          style: {
+            stroke: "#6b7280",
+            strokeWidth: Math.min(2 + count, 6), // Thicker for more connections
+          },
+          label: count > 1 ? `${count}` : undefined,
+          labelStyle: {
+            fontSize: 10,
+            fontWeight: 600,
+          },
+          data: {
+            type: "calls" as ConvexEdgeType,
+            label: count > 1 ? `${count} calls` : undefined,
+          },
+        });
+      }
+    }
+  }
+
+  // Apply layout to group nodes
+  const layoutedGroupNodes = autoLayout(
+    groupNodes as unknown as ConvexNode[],
+    groupEdges
+  ) as unknown as GroupNode[];
+
+  return { nodes: layoutedGroupNodes, edges: groupEdges };
+}
+
+/**
+ * Build a partially expanded view where some groups are expanded
+ */
+export function buildPartiallyExpandedGraph(
+  nodeDocs: NodeDoc[],
+  edgeDocs: EdgeDoc[],
+  expandedGroups: Set<string>
+): { nodes: (ConvexNode | GroupNode)[]; edges: ConvexEdge[] } {
+  // Build the regular nodes
+  const allNodes = buildNodes(nodeDocs);
+  const allEdges = buildEdges(edgeDocs);
+
+  // Group nodes by file
+  const grouped = groupNodesByFile(allNodes);
+
+  const resultNodes: (ConvexNode | GroupNode)[] = [];
+  const nodeIdToGroupId = new Map<string, string>();
+  const visibleNodeIds = new Set<string>();
+
+  let xOffset = 0;
+  let yOffset = 0;
+
+  for (const [filePath, nodes] of grouped) {
+    const groupId = `group-${filePath}`;
+
+    if (expandedGroups.has(groupId)) {
+      // This group is expanded - show individual nodes
+      for (const node of nodes) {
+        // Offset nodes within this expanded group
+        resultNodes.push({
+          ...node,
+          position: {
+            x: node.position.x + xOffset,
+            y: node.position.y + yOffset,
+          },
+        });
+        visibleNodeIds.add(node.id);
+      }
+
+      // Adjust offset for next group
+      const maxX = Math.max(...nodes.map((n) => n.position.x));
+      xOffset += maxX + 400;
+    } else {
+      // This group is collapsed - show group node
+      const typeCounts: Record<ConvexNodeType, number> = {
+        query: 0,
+        mutation: 0,
+        action: 0,
+        internalQuery: 0,
+        internalMutation: 0,
+        internalAction: 0,
+        httpAction: 0,
+        helper: 0,
+      };
+
+      for (const node of nodes) {
+        typeCounts[node.data.type]++;
+        nodeIdToGroupId.set(node.id, groupId);
+      }
+
+      resultNodes.push({
+        id: groupId,
+        type: "group",
+        position: { x: xOffset, y: yOffset },
+        data: {
+          label: getFileName(filePath),
+          filePath,
+          functionCount: nodes.length,
+          nodeIds: nodes.map((n) => n.id),
+          typeCounts,
+        },
+      });
+
+      xOffset += 320;
+    }
+  }
+
+  // Build edges, remapping collapsed node IDs to group IDs
+  const resultEdges: ConvexEdge[] = [];
+  const seenGroupEdges = new Set<string>();
+
+  for (const edge of allEdges) {
+    const sourceVisible = visibleNodeIds.has(edge.source);
+    const targetVisible = visibleNodeIds.has(edge.target);
+
+    if (sourceVisible && targetVisible) {
+      // Both endpoints visible - keep original edge
+      resultEdges.push(edge);
+    } else {
+      // At least one endpoint is in a collapsed group
+      const sourceId = sourceVisible
+        ? edge.source
+        : nodeIdToGroupId.get(edge.source);
+      const targetId = targetVisible
+        ? edge.target
+        : nodeIdToGroupId.get(edge.target);
+
+      if (sourceId && targetId && sourceId !== targetId) {
+        const edgeKey = `${sourceId}-${targetId}`;
+
+        if (!seenGroupEdges.has(edgeKey)) {
+          seenGroupEdges.add(edgeKey);
+          resultEdges.push({
+            ...edge,
+            id: `mixed-edge-${resultEdges.length}`,
+            source: sourceId,
+            target: targetId,
+          });
+        }
+      }
+    }
+  }
+
+  return { nodes: resultNodes, edges: resultEdges };
+}
+
+/**
+ * Get the list of file groups from node documents
+ */
+export function getFileGroups(nodeDocs: NodeDoc[]): Array<{ id: string; label: string; filePath: string; count: number }> {
+  const counts = new Map<string, number>();
+
+  for (const doc of nodeDocs) {
+    counts.set(doc.filePath, (counts.get(doc.filePath) || 0) + 1);
+  }
+
+  return Array.from(counts.entries()).map(([filePath, count]) => ({
+    id: `group-${filePath}`,
+    label: getFileName(filePath),
+    filePath,
+    count,
+  }));
 }

@@ -24,6 +24,7 @@ interface FlowDiagramProps {
   initialNodes: Node[];
   initialEdges: Edge[];
   onNodeClick?: (nodeId: string) => void;
+  onNodeDoubleClick?: (nodeId: string, nodeType: string) => void;
   onNodePositionChange?: (nodeId: string, position: { x: number; y: number }) => void;
 }
 
@@ -31,6 +32,7 @@ function FlowDiagramInner({
   initialNodes,
   initialEdges,
   onNodeClick,
+  onNodeDoubleClick,
   onNodePositionChange,
 }: FlowDiagramProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -61,6 +63,14 @@ function FlowDiagramInner({
       onNodeClick?.(node.id);
     },
     [onNodeClick]
+  );
+
+  // Handle node double-click
+  const handleNodeDoubleClick: NodeMouseHandler = useCallback(
+    (_, node) => {
+      onNodeDoubleClick?.(node.id, node.type || "");
+    },
+    [onNodeDoubleClick]
   );
 
   // Handle node drag end
@@ -97,6 +107,7 @@ function FlowDiagramInner({
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={handleNodeClick}
+        onNodeDoubleClick={handleNodeDoubleClick}
         onNodeDragStop={handleNodeDragStop}
         nodeTypes={nodeTypes}
         fitView

@@ -1,6 +1,7 @@
 "use client";
 
 import { BaseNode } from "./BaseNode";
+import { GroupNode } from "./GroupNode";
 import type { NodeTypes } from "@xyflow/react";
 
 // Export all node types for React Flow
@@ -14,6 +15,8 @@ export const nodeTypes: NodeTypes = {
   internalAction: BaseNode,
   httpAction: BaseNode,
   helper: BaseNode,
+  // Group node for collapsed file view
+  group: GroupNode,
 };
 
-export { BaseNode };
+export { BaseNode, GroupNode };
