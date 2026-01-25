@@ -127,8 +127,6 @@ export default function ProjectPage() {
             .replace(/^\/?(convex\/)?/, "") // Remove leading slash and convex/
             .replace(/\.(ts|tsx)$/, "");     // Remove extension
           nodeIdMap.set(`${moduleName}:${fn.name}`, nodeIds[index] as Id<"nodes">);
-
-          console.log(`Mapped: ${key} and ${moduleName}:${fn.name}`);
         }
       );
 
@@ -141,10 +139,6 @@ export default function ProjectPage() {
         label?: string;
       }[] = [];
 
-      console.log("=== EDGE CREATION DEBUG ===");
-      console.log("Total calls to process:", result.calls.length);
-      console.log("Node ID map keys:", Array.from(nodeIdMap.keys()));
-
       for (const call of result.calls) {
         // Find source node
         const sourceKey = `${call.filePath}:${call.from}`;
@@ -153,15 +147,10 @@ export default function ProjectPage() {
         // Parse target reference (e.g., "api.users.get" or "internal.notifications.create")
         const targetMatch = call.to.match(/^(?:api|internal)\.(\w+)\.(\w+)$/);
 
-        console.log(`Call: ${call.from} -> ${call.to}`);
-        console.log(`  Source key: ${sourceKey}, found: ${!!sourceNodeId}`);
-
         if (targetMatch && sourceNodeId) {
           const [, module, funcName] = targetMatch;
           const targetKey = `${module}:${funcName}`;
           const targetNodeId = nodeIdMap.get(targetKey);
-
-          console.log(`  Target key: ${targetKey}, found: ${!!targetNodeId}`);
 
           if (targetNodeId) {
             edgesToCreate.push({
@@ -172,13 +161,8 @@ export default function ProjectPage() {
               label: call.type,
             });
           }
-        } else {
-          console.log(`  No target match or no source node`);
         }
       }
-
-      console.log("Edges to create:", edgesToCreate.length);
-      console.log("===========================");
 
       if (edgesToCreate.length > 0) {
         await createEdges({ edges: edgesToCreate });
