@@ -13,7 +13,11 @@ interface FileEntry {
   content: string;
 }
 
-export function UploadZone() {
+interface UploadZoneProps {
+  variant?: "default" | "centered";
+}
+
+export function UploadZone({ variant = "default" }: UploadZoneProps) {
   const router = useRouter();
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -245,6 +249,151 @@ export function UploadZone() {
     error: error || "An error occurred",
   };
 
+  // Centered variant (dark glassmorphic styling)
+  if (variant === "centered") {
+    return (
+      <div
+        className={`glass-dark rounded-xl border-2 border-dashed p-10 text-center transition-all duration-200 ${
+          isDragging
+            ? "border-violet-400 bg-violet-500/10"
+            : status === "error"
+              ? "border-red-500/50 bg-red-500/10"
+              : "border-zinc-600/50 hover:border-zinc-500/50"
+        }`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+      >
+        <div
+          className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
+            status === "error"
+              ? "bg-red-500/20"
+              : isDragging
+                ? "bg-violet-500/20"
+                : "bg-zinc-700/50"
+          }`}
+        >
+          {status === "reading" || status === "validating" || status === "uploading" ? (
+            <svg
+              className="h-6 w-6 animate-spin text-violet-400"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+          ) : status === "error" ? (
+            <svg
+              className="h-6 w-6 text-red-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          ) : (
+            <svg
+              className={`h-6 w-6 ${isDragging ? "text-violet-400" : "text-zinc-400"}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              />
+            </svg>
+          )}
+        </div>
+
+        <h3
+          className={`text-lg font-semibold ${
+            status === "error"
+              ? "text-red-300"
+              : "text-zinc-100"
+          }`}
+        >
+          {status === "idle" ? "Upload your project" : statusMessages[status]}
+        </h3>
+
+        {status === "idle" && (
+          <p className="mt-1 text-sm text-zinc-400">
+            {statusMessages[status]}
+          </p>
+        )}
+
+        {status === "error" && (
+          <button
+            onClick={() => {
+              setStatus("idle");
+              setError(null);
+            }}
+            className="mt-4 text-sm text-red-400 underline hover:text-red-300"
+          >
+            Try again
+          </button>
+        )}
+
+        {status === "idle" && (
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".zip"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <input
+              type="file"
+              // @ts-expect-error webkitdirectory is not in types
+              webkitdirectory=""
+              onChange={handleFileSelect}
+              className="hidden"
+              id="folder-input"
+            />
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-500"
+              >
+                Select Zip File
+              </button>
+              <button
+                onClick={() => document.getElementById("folder-input")?.click()}
+                className="rounded-lg border border-zinc-600 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
+              >
+                Select Folder
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Default variant (original light/dark styling)
   return (
     <div
       className={`rounded-xl border-2 border-dashed p-12 text-center transition-colors ${

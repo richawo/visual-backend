@@ -22,5 +22,174 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Aurora animations */
+@keyframes aurora-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.85;
+  }
+}
+
+@keyframes aurora-pulse-slow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.9;
+  }
+}
+
+@keyframes aurora-breathe {
+  0%, 100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleY(1.03);
+    opacity: 0.92;
+  }
+}
+
+@keyframes aurora-drift {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(15px, -10px);
+  }
+  50% {
+    transform: translate(-8px, 5px);
+  }
+  75% {
+    transform: translate(-15px, -8px);
+  }
+}
+
+@keyframes aurora-drift-reverse {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-15px, 12px);
+  }
+  50% {
+    transform: translate(8px, -6px);
+  }
+  75% {
+    transform: translate(12px, 8px);
+  }
+}
+
+@keyframes aurora-drift-slow {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(25px, -15px);
+  }
+  66% {
+    transform: translate(-20px, 10px);
+  }
+}
+
+@keyframes aurora-float {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(30px, -20px) scale(1.02);
+  }
+  50% {
+    transform: translate(-15px, 15px) scale(0.98);
+  }
+  75% {
+    transform: translate(-25px, -10px) scale(1.01);
+  }
+}
+
+/* Animation utilities */
+.animate-aurora-pulse {
+  animation: aurora-pulse 10s ease-in-out infinite;
+}
+
+.animate-aurora-pulse-slow {
+  animation: aurora-pulse-slow 18s ease-in-out infinite;
+}
+
+.animate-aurora-breathe {
+  animation: aurora-breathe 8s ease-in-out infinite;
+}
+
+.animate-aurora-breathe-delayed {
+  animation: aurora-breathe 8s ease-in-out infinite 2s;
+}
+
+.animate-aurora-drift {
+  animation: aurora-drift 14s ease-in-out infinite;
+}
+
+.animate-aurora-drift-reverse {
+  animation: aurora-drift-reverse 16s ease-in-out infinite;
+}
+
+.animate-aurora-drift-slow {
+  animation: aurora-drift-slow 22s ease-in-out infinite;
+}
+
+.animate-aurora-float {
+  animation: aurora-float 20s ease-in-out infinite;
+}
+
+.animate-aurora-float-delayed {
+  animation: aurora-float 20s ease-in-out infinite 5s;
+}
+
+/* Radial gradient utility */
+.bg-gradient-radial {
+  background: radial-gradient(circle, var(--tw-gradient-stops));
+}
+
+/* Glassmorphic component class */
+.glass-dark {
+  background: rgba(15, 15, 25, 0.6);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Typewriter cursor blink */
+@keyframes blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-blink {
+  animation: blink 1s step-end infinite;
 }
