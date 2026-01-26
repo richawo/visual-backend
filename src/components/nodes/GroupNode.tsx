@@ -9,6 +9,8 @@ export interface GroupNodeData extends Record<string, unknown> {
   functionCount: number;
   nodeIds: string[];
   typeCounts: Record<ConvexNodeType, number>;
+  dbOperationsSummary?: { reads: number; writes: number; deletes: number; tables: string[] };
+  llmSummary?: string;
 }
 
 interface GroupNodeProps {
@@ -133,8 +135,11 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="truncate font-semibold text-zinc-800">
-            {data.label}
+            {data.llmSummary || data.label}
           </h3>
+          {data.llmSummary && (
+            <p className="truncate text-xs text-zinc-500">{data.label}</p>
+          )}
           <p className="text-xs text-zinc-500">
             {data.functionCount} function{data.functionCount !== 1 ? "s" : ""}
           </p>
@@ -164,6 +169,34 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
             })}
         </div>
       </div>
+
+      {/* DB operations summary */}
+      {data.dbOperationsSummary && (data.dbOperationsSummary.reads > 0 || data.dbOperationsSummary.writes > 0 || data.dbOperationsSummary.deletes > 0) && (
+        <div className="border-t border-inherit px-4 py-2">
+          <div className="flex flex-wrap gap-1.5">
+            {data.dbOperationsSummary.reads > 0 && (
+              <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                {data.dbOperationsSummary.reads} read{data.dbOperationsSummary.reads !== 1 ? "s" : ""}
+              </span>
+            )}
+            {data.dbOperationsSummary.writes > 0 && (
+              <span className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                {data.dbOperationsSummary.writes} write{data.dbOperationsSummary.writes !== 1 ? "s" : ""}
+              </span>
+            )}
+            {data.dbOperationsSummary.deletes > 0 && (
+              <span className="inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                {data.dbOperationsSummary.deletes} delete{data.dbOperationsSummary.deletes !== 1 ? "s" : ""}
+              </span>
+            )}
+            {data.dbOperationsSummary.tables.length > 0 && (
+              <span className="inline-flex items-center rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
+                {data.dbOperationsSummary.tables.join(", ")}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Expand hint */}
       <div className="border-t border-inherit px-4 py-2 text-center">

@@ -1,9 +1,10 @@
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { ConvexNode, ConvexEdge, ConvexNodeType, ConvexEdgeType } from "./types";
 import type { GroupNodeData } from "@/components/nodes/GroupNode";
+import type { Workflow } from "./workflow-detector";
 import type { Node, Edge } from "@xyflow/react";
 import { EDGE_STYLES } from "./types";
-import { autoLayout } from "./layout";
+import { autoLayout, applyDagreLayout } from "./layout";
 import { groupNodesByFile, getFileName } from "./grouper";
 
 type NodeDoc = Doc<"nodes">;
@@ -25,6 +26,7 @@ export function buildNodes(nodeDocs: NodeDoc[]): ConvexNode[] {
       args: doc.args,
       returns: doc.returns,
       description: doc.description,
+      dbOperations: doc.dbOperations,
     },
   }));
 }
@@ -198,7 +200,8 @@ export type GroupNode = Node<GroupNodeData, "group">;
  */
 export function buildGroupedGraph(
   nodeDocs: NodeDoc[],
-  edgeDocs: EdgeDoc[]
+  edgeDocs: EdgeDoc[],
+  summaryMap?: Map<string, string>
 ): { nodes: (ConvexNode | GroupNode)[]; edges: ConvexEdge[] } {
   // Build the regular nodes first
   const allNodes = buildNodes(nodeDocs);
@@ -227,10 +230,27 @@ export function buildGroupedGraph(
       component: 0,
     };
 
+    // Aggregate DB operations
+    let reads = 0, writes = 0, deletes = 0;
+    const tablesSet = new Set<string>();
+
     for (const node of nodes) {
       typeCounts[node.data.type]++;
       nodeIdToGroupId.set(node.id, groupId);
+
+      if (node.data.dbOperations) {
+        for (const op of node.data.dbOperations) {
+          if (op.operation === "query" || op.operation === "get") reads++;
+          else if (op.operation === "insert" || op.operation === "patch" || op.operation === "replace") writes++;
+          else if (op.operation === "delete") deletes++;
+          if (op.table) tablesSet.add(op.table);
+        }
+      }
     }
+
+    const dbOperationsSummary = (reads > 0 || writes > 0 || deletes > 0)
+      ? { reads, writes, deletes, tables: Array.from(tablesSet) }
+      : undefined;
 
     groupNodes.push({
       id: groupId,
@@ -242,6 +262,8 @@ export function buildGroupedGraph(
         functionCount: nodes.length,
         nodeIds: nodes.map((n) => n.id),
         typeCounts,
+        dbOperationsSummary,
+        llmSummary: summaryMap?.get(filePath),
       },
     });
 
@@ -309,7 +331,8 @@ export function buildGroupedGraph(
 export function buildPartiallyExpandedGraph(
   nodeDocs: NodeDoc[],
   edgeDocs: EdgeDoc[],
-  expandedGroups: Set<string>
+  expandedGroups: Set<string>,
+  summaryMap?: Map<string, string>
 ): { nodes: (ConvexNode | GroupNode)[]; edges: ConvexEdge[] } {
   // Build the regular nodes
   const allNodes = buildNodes(nodeDocs);
@@ -359,10 +382,26 @@ export function buildPartiallyExpandedGraph(
         component: 0,
       };
 
+      let reads = 0, writes = 0, deletes = 0;
+      const tablesSet = new Set<string>();
+
       for (const node of nodes) {
         typeCounts[node.data.type]++;
         nodeIdToGroupId.set(node.id, groupId);
+
+        if (node.data.dbOperations) {
+          for (const op of node.data.dbOperations) {
+            if (op.operation === "query" || op.operation === "get") reads++;
+            else if (op.operation === "insert" || op.operation === "patch" || op.operation === "replace") writes++;
+            else if (op.operation === "delete") deletes++;
+            if (op.table) tablesSet.add(op.table);
+          }
+        }
       }
+
+      const dbOperationsSummary = (reads > 0 || writes > 0 || deletes > 0)
+        ? { reads, writes, deletes, tables: Array.from(tablesSet) }
+        : undefined;
 
       resultNodes.push({
         id: groupId,
@@ -374,6 +413,8 @@ export function buildPartiallyExpandedGraph(
           functionCount: nodes.length,
           nodeIds: nodes.map((n) => n.id),
           typeCounts,
+          dbOperationsSummary,
+          llmSummary: summaryMap?.get(filePath),
         },
       });
 
@@ -436,4 +477,86 @@ export function getFileGroups(nodeDocs: NodeDoc[]): Array<{ id: string; label: s
     filePath,
     count,
   }));
+}
+
+/**
+ * Build a workflow-focused graph highlighting scheduled function chains.
+ * Workflow nodes/edges are fully visible; non-workflow elements are dimmed.
+ */
+export function buildWorkflowGraph(
+  nodeDocs: NodeDoc[],
+  edgeDocs: EdgeDoc[],
+  workflows: Workflow[],
+  selectedWorkflowId?: string
+): { nodes: ConvexNode[]; edges: ConvexEdge[] } {
+  const allNodes = buildNodes(nodeDocs);
+  const allEdges = buildEdges(edgeDocs);
+
+  // Collect all workflow node/edge IDs
+  const workflowNodeIds = new Set<string>();
+  const workflowEdgeIds = new Set<string>();
+
+  const activeWorkflows = selectedWorkflowId
+    ? workflows.filter((w) => w.id === selectedWorkflowId)
+    : workflows;
+
+  for (const wf of activeWorkflows) {
+    for (const nid of wf.nodeIds) workflowNodeIds.add(nid);
+    for (const eid of wf.edgeIds) workflowEdgeIds.add(eid);
+  }
+
+  // Apply LR layout to workflow nodes
+  const workflowNodes = allNodes.filter((n) => workflowNodeIds.has(n.id));
+  const workflowEdges = allEdges.filter((e) => workflowEdgeIds.has(e.id));
+
+  const layoutedWorkflowNodes = applyDagreLayout(workflowNodes, workflowEdges, {
+    direction: "LR",
+    nodeWidth: 220,
+    nodeHeight: 80,
+    nodeSpacing: 80,
+    rankSpacing: 150,
+  });
+
+  // Map positioned workflow nodes
+  const positionedMap = new Map<string, ConvexNode>();
+  for (const n of layoutedWorkflowNodes) {
+    positionedMap.set(n.id, n);
+  }
+
+  // Build final nodes: workflow nodes are positioned, others are dimmed
+  const nonWorkflowNodes = allNodes.filter((n) => !workflowNodeIds.has(n.id));
+  const dimmedNonWorkflow = nonWorkflowNodes.map((n, i) => ({
+    ...n,
+    position: { x: i * 250, y: 400 },
+    style: { opacity: 0.2 },
+  }));
+
+  const styledWorkflowNodes = layoutedWorkflowNodes.map((n) => ({
+    ...n,
+    style: { opacity: 1 },
+  }));
+
+  // Style edges
+  const styledEdges = allEdges.map((e) => {
+    if (workflowEdgeIds.has(e.id)) {
+      return {
+        ...e,
+        style: {
+          ...e.style,
+          stroke: "#8b5cf6",
+          strokeWidth: 3,
+        },
+        animated: true,
+      };
+    }
+    return {
+      ...e,
+      style: { ...e.style, opacity: 0.2 },
+    };
+  });
+
+  return {
+    nodes: [...styledWorkflowNodes, ...dimmedNonWorkflow],
+    edges: styledEdges,
+  };
 }

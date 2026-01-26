@@ -220,6 +220,47 @@ export function NodeDetails({ nodeId, projectId, onClose, onNavigateToNode, embe
           )}
         </div>
 
+        {/* Database Operations */}
+        {node.dbOperations && node.dbOperations.length > 0 && (
+          <div className="border-b border-zinc-700/30 p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-medium text-zinc-300">
+              <svg className="h-4 w-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+              </svg>
+              Database Operations
+              <span className="rounded-full bg-zinc-700/50 px-2 py-0.5 text-xs text-zinc-300">
+                {node.dbOperations.length}
+              </span>
+            </h3>
+            <div className="space-y-2">
+              {node.dbOperations.map((op: { operation: string; table?: string; lineNumber: number }, i: number) => {
+                const opColors: Record<string, { bg: string; text: string; border: string }> = {
+                  query: { bg: "bg-emerald-500/15", text: "text-emerald-300", border: "border-emerald-500/30" },
+                  get: { bg: "bg-emerald-500/15", text: "text-emerald-300", border: "border-emerald-500/30" },
+                  insert: { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30" },
+                  patch: { bg: "bg-yellow-500/15", text: "text-yellow-300", border: "border-yellow-500/30" },
+                  replace: { bg: "bg-yellow-500/15", text: "text-yellow-300", border: "border-yellow-500/30" },
+                  delete: { bg: "bg-red-500/15", text: "text-red-300", border: "border-red-500/30" },
+                };
+                const colors = opColors[op.operation] || { bg: "bg-zinc-500/15", text: "text-zinc-300", border: "border-zinc-500/30" };
+                return (
+                  <div key={i} className={`flex items-center justify-between rounded-lg border p-3 ${colors.bg} ${colors.border}`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${colors.bg} ${colors.text} ${colors.border}`}>
+                        {op.operation}
+                      </span>
+                      {op.table && (
+                        <span className="font-mono text-sm text-zinc-200">{op.table}</span>
+                      )}
+                    </div>
+                    <span className="text-xs text-zinc-500">line {op.lineNumber}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Incoming Connections (Callers) */}
         <div className="border-b border-zinc-700/30 p-4">
           <h3 className="mb-3 flex items-center gap-2 text-sm font-medium text-zinc-300">

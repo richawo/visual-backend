@@ -41,6 +41,11 @@ export const create = mutation({
     description: v.optional(v.string()),
     args: v.optional(v.string()),
     returns: v.optional(v.string()),
+    dbOperations: v.optional(v.array(v.object({
+      operation: v.union(v.literal("query"), v.literal("get"), v.literal("insert"), v.literal("patch"), v.literal("delete"), v.literal("replace")),
+      table: v.optional(v.string()),
+      lineNumber: v.number(),
+    }))),
   },
   handler: async (ctx, args) => {
     return await ctx.db.insert("nodes", args);
@@ -72,6 +77,11 @@ export const createMany = mutation({
         description: v.optional(v.string()),
         args: v.optional(v.string()),
         returns: v.optional(v.string()),
+        dbOperations: v.optional(v.array(v.object({
+          operation: v.union(v.literal("query"), v.literal("get"), v.literal("insert"), v.literal("patch"), v.literal("delete"), v.literal("replace")),
+          table: v.optional(v.string()),
+          lineNumber: v.number(),
+        }))),
       })
     ),
   },

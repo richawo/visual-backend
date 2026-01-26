@@ -158,6 +158,39 @@ export function BaseNode({ data, selected }: BaseNodeProps) {
             {data.description}
           </p>
         )}
+        {/* DB operation badges */}
+        {data.dbOperations && data.dbOperations.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {data.dbOperations.map((op, i) => {
+              const opColors: Record<string, string> = {
+                query: "bg-emerald-100 text-emerald-700",
+                get: "bg-emerald-100 text-emerald-700",
+                insert: "bg-amber-100 text-amber-700",
+                patch: "bg-yellow-100 text-yellow-700",
+                replace: "bg-yellow-100 text-yellow-700",
+                delete: "bg-red-100 text-red-700",
+              };
+              const opLabels: Record<string, string> = {
+                query: "reads",
+                get: "gets",
+                insert: "inserts",
+                patch: "patches",
+                replace: "replaces",
+                delete: "deletes",
+              };
+              const colorClass = opColors[op.operation] || "bg-zinc-100 text-zinc-600";
+              const label = opLabels[op.operation] || op.operation;
+              return (
+                <span
+                  key={i}
+                  className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${colorClass}`}
+                >
+                  {label}{op.table ? ` ${op.table}` : ""}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Source handle (bottom) */}

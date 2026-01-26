@@ -12,6 +12,13 @@ export type ConvexNodeType =
   | "helper"
   | "component"; // UI component that uses Convex hooks
 
+// Database operation stored on a node
+export interface DbOperationEntry {
+  operation: "query" | "get" | "insert" | "patch" | "delete" | "replace";
+  table?: string;
+  lineNumber: number;
+}
+
 // Data stored in each React Flow node
 export interface ConvexNodeData extends Record<string, unknown> {
   label: string;
@@ -21,6 +28,7 @@ export interface ConvexNodeData extends Record<string, unknown> {
   args?: string;
   returns?: string;
   description?: string;
+  dbOperations?: DbOperationEntry[];
 }
 
 // Our custom node type for React Flow

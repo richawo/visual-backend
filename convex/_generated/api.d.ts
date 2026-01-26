@@ -9,6 +9,7 @@
  */
 
 import type * as edges from "../edges.js";
+import type * as groupSummaries from "../groupSummaries.js";
 import type * as nodes from "../nodes.js";
 import type * as projects from "../projects.js";
 import type * as snippets from "../snippets.js";
@@ -21,6 +22,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   edges: typeof edges;
+  groupSummaries: typeof groupSummaries;
   nodes: typeof nodes;
   projects: typeof projects;
   snippets: typeof snippets;

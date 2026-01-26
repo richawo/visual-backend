@@ -1,13 +1,16 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import Link from "next/link";
-import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, getFileGroups } from "@/lib/graph";
+import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, buildWorkflowGraph, getFileGroups } from "@/lib/graph";
+import { detectWorkflows } from "@/lib/graph/workflow-detector";
 import { FlowDiagram, ViewToggle, FunctionsSidebar, type ViewMode } from "@/components/flow";
+import { WorkflowPanel } from "@/components/flow/WorkflowPanel";
+import { DownloadModifiedButton } from "@/components/flow/DownloadModifiedButton";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 
 interface AnalysisState {
@@ -18,17 +21,22 @@ interface AnalysisState {
 
 export default function ProjectPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const projectId = params.id as Id<"projects">;
+  const highlightNodeId = searchParams.get("highlight");
 
   const project = useQuery(api.projects.get, { id: projectId });
   const nodes = useQuery(api.nodes.listByProject, { projectId });
   const edges = useQuery(api.edges.listByProject, { projectId });
+
+  const groupSummaries = useQuery(api.groupSummaries.listByProject, { projectId });
 
   const updateProjectStatus = useMutation(api.projects.updateStatus);
   const createNodes = useMutation(api.nodes.createMany);
   const createEdges = useMutation(api.edges.createMany);
   const createSnippets = useMutation(api.snippets.createMany);
   const updateNodePosition = useMutation(api.nodes.updatePosition);
+  const createGroupSummaries = useMutation(api.groupSummaries.createMany);
 
   const [analysisState, setAnalysisState] = useState<AnalysisState>({
     status: "idle",
@@ -39,6 +47,7 @@ export default function ProjectPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("grouped");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
 
   // Handle group expansion
   const handleExpandGroup = useCallback((groupId: string) => {
@@ -116,20 +125,41 @@ export default function ProjectPage() {
     }
   }, [handleCollapseAll]);
 
+  // Detect workflows from schedule edges
+  const workflows = useMemo(() => {
+    if (!nodes || !edges) return [];
+    return detectWorkflows(nodes, edges);
+  }, [nodes, edges]);
+
+  // Build summary map from group summaries
+  const summaryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (groupSummaries) {
+      for (const s of groupSummaries) {
+        map.set(s.filePath, s.summary);
+      }
+    }
+    return map;
+  }, [groupSummaries]);
+
   // Build the graph based on view mode
   const graph = useMemo(() => {
     if (!nodes || !edges) return null;
+
+    if (viewMode === "workflow") {
+      return buildWorkflowGraph(nodes, edges, workflows, selectedWorkflowId ?? undefined);
+    }
 
     if (viewMode === "expanded") {
       return buildGraph(nodes, edges, false);
     }
 
     if (expandedGroups.size > 0) {
-      return buildPartiallyExpandedGraph(nodes, edges, expandedGroups);
+      return buildPartiallyExpandedGraph(nodes, edges, expandedGroups, summaryMap);
     }
 
-    return buildGroupedGraph(nodes, edges);
-  }, [nodes, edges, viewMode, expandedGroups]);
+    return buildGroupedGraph(nodes, edges, summaryMap);
+  }, [nodes, edges, viewMode, expandedGroups, summaryMap, workflows, selectedWorkflowId]);
 
   // Handle node position changes (persist to DB)
   const handleNodePositionChange = useCallback(
@@ -176,6 +206,20 @@ export default function ProjectPage() {
       // Create a map to track node IDs by function identifier
       const nodeIdMap = new Map<string, Id<"nodes">>();
 
+      // Build dbOperations map keyed by filePath:functionName
+      const dbOpsMap = new Map<string, Array<{ operation: "query" | "get" | "insert" | "patch" | "delete" | "replace"; table?: string; lineNumber: number }>>();
+      if (result.dbOperations) {
+        for (const op of result.dbOperations) {
+          const key = `${op.filePath}:${op.functionName}`;
+          if (!dbOpsMap.has(key)) dbOpsMap.set(key, []);
+          dbOpsMap.get(key)!.push({
+            operation: op.operation,
+            table: op.table,
+            lineNumber: op.lineNumber,
+          });
+        }
+      }
+
       // Calculate positions using dagre layout
       const positions = calculateNodePositions(result.functions, result.calls);
 
@@ -191,6 +235,7 @@ export default function ProjectPage() {
         }) => {
           const key = `${fn.filePath}:${fn.name}`;
           const position = positions.get(key) || { x: 100, y: 100 };
+          const dbOps = dbOpsMap.get(key);
 
           return {
             projectId,
@@ -201,6 +246,7 @@ export default function ProjectPage() {
             position,
             args: fn.args,
             returns: fn.returns,
+            ...(dbOps && dbOps.length > 0 ? { dbOperations: dbOps } : {}),
           };
         }
       );
@@ -337,13 +383,69 @@ export default function ProjectPage() {
         fileCount: summary.files.length,
       });
 
-      // Clear sessionStorage
-      sessionStorage.removeItem(`project-files-${projectId}`);
+      // Keep files available for download modified code (Gap 4)
+      // sessionStorage files are preserved until user navigates away
+
+      // Store analysis result and nodeIdMap for frontend code modifier
+      try {
+        sessionStorage.setItem(`project-analysis-${projectId}`, JSON.stringify({
+          componentCalls: result.componentCalls || [],
+          components: result.components || [],
+        }));
+        // Build a map from apiReference to nodeId
+        const apiRefToNodeId: Record<string, string> = {};
+        for (const [key, id] of nodeIdMap.entries()) {
+          // Convert module:func keys to api.module.func format
+          if (key.includes(":") && !key.includes("/")) {
+            const [mod, fn] = key.split(":");
+            apiRefToNodeId[`api.${mod}.${fn}`] = id;
+          }
+        }
+        sessionStorage.setItem(`project-nodeIdMap-${projectId}`, JSON.stringify(apiRefToNodeId));
+      } catch {
+        // sessionStorage may be full; non-critical
+      }
 
       setAnalysisState({
         status: "done",
         message: `Analysis complete! Found ${summary.totalFunctions} functions.`,
       });
+
+      // Fire non-blocking LLM summarization for group nodes
+      (async () => {
+        try {
+          const groups = result.functions.reduce((acc: Record<string, { filePath: string; functionNames: string[]; functionTypes: string[] }>, fn: { filePath: string; name: string; type: string }) => {
+            if (!acc[fn.filePath]) {
+              acc[fn.filePath] = { filePath: fn.filePath, functionNames: [], functionTypes: [] };
+            }
+            acc[fn.filePath].functionNames.push(fn.name);
+            acc[fn.filePath].functionTypes.push(fn.type);
+            return acc;
+          }, {});
+
+          const res = await fetch("/api/summarize-groups", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ groups: Object.values(groups) }),
+          });
+
+          if (res.ok) {
+            const { summaries } = await res.json();
+            const entries = Object.entries(summaries);
+            if (entries.length > 0) {
+              await createGroupSummaries({
+                summaries: entries.map(([filePath, summary]) => ({
+                  projectId,
+                  filePath,
+                  summary: summary as string,
+                })),
+              });
+            }
+          }
+        } catch (e) {
+          console.error("Group summarization failed (non-critical):", e);
+        }
+      })();
     } catch (error) {
       console.error("Analysis error:", error);
 
@@ -358,7 +460,7 @@ export default function ProjectPage() {
         message: error instanceof Error ? error.message : "Analysis failed",
       });
     }
-  }, [projectId, createNodes, createEdges, createSnippets, updateProjectStatus]);
+  }, [projectId, createNodes, createEdges, createSnippets, updateProjectStatus, createGroupSummaries]);
 
   // Run analysis when component mounts and project is processing
   useEffect(() => {
@@ -366,6 +468,19 @@ export default function ProjectPage() {
       runAnalysis();
     }
   }, [project?.status, analysisState.status, runAnalysis]);
+
+  // Handle ?highlight=nodeId URL parameter
+  useEffect(() => {
+    if (highlightNodeId && nodes && nodes.length > 0) {
+      const nodeExists = nodes.some((n) => n._id === highlightNodeId);
+      if (nodeExists) {
+        setSelectedNodeId(highlightNodeId);
+        setShowDetails(true);
+        // Switch to expanded view to ensure the node is visible
+        setViewMode("expanded");
+      }
+    }
+  }, [highlightNodeId, nodes]);
 
   // Loading state
   if (project === undefined) {
@@ -463,7 +578,10 @@ export default function ProjectPage() {
         <div className="flex items-center gap-3">
           {/* View Toggle - only show when ready */}
           {project.status === "ready" && nodes && (
-            <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
+            <>
+              <DownloadModifiedButton projectId={projectId} projectName={project.name} />
+              <ViewToggle mode={viewMode} onChange={handleViewModeChange} workflowCount={workflows.length} />
+            </>
           )}
 
         </div>
@@ -554,13 +672,21 @@ export default function ProjectPage() {
                 </div>
               )}
               {/* Flow diagram fills remaining space */}
-              <div className="flex-1">
+              <div className="relative flex-1">
                 {graph && (
                   <FlowDiagram
                     initialNodes={graph.nodes}
                     initialEdges={graph.edges}
                     onNodeClick={handleNodeClick}
                     onNodePositionChange={handleNodePositionChange}
+                  />
+                )}
+                {/* Workflow panel when in workflow mode */}
+                {viewMode === "workflow" && (
+                  <WorkflowPanel
+                    workflows={workflows}
+                    selectedWorkflowId={selectedWorkflowId}
+                    onSelectWorkflow={setSelectedWorkflowId}
                   />
                 )}
               </div>

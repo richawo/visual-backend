@@ -46,6 +46,13 @@ export default defineSchema({
     description: v.optional(v.string()),
     args: v.optional(v.string()),
     returns: v.optional(v.string()),
+
+    // Database operations detected in this function
+    dbOperations: v.optional(v.array(v.object({
+      operation: v.union(v.literal("query"), v.literal("get"), v.literal("insert"), v.literal("patch"), v.literal("delete"), v.literal("replace")),
+      table: v.optional(v.string()),
+      lineNumber: v.number(),
+    }))),
   }).index("by_project", ["projectId"]),
 
   // Edges table - relationships between nodes
@@ -77,4 +84,11 @@ export default defineSchema({
     nodeId: v.id("nodes"),
     code: v.string(),
   }).index("by_node", ["nodeId"]),
+
+  // LLM-generated descriptive names for file groups
+  groupSummaries: defineTable({
+    projectId: v.id("projects"),
+    filePath: v.string(),
+    summary: v.string(),
+  }).index("by_project", ["projectId"]),
 });

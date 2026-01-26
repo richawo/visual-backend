@@ -1,5 +1,7 @@
 "use client";
 
+import type { ViewMode } from "./ViewToggle";
+
 const legendItems = [
   { type: "query", label: "Query", color: "bg-blue-500" },
   { type: "mutation", label: "Mutation", color: "bg-orange-500" },
@@ -15,7 +17,16 @@ const edgeItems = [
   { label: "Uses (UI)", style: "dotted", color: "bg-cyan-400" },
 ];
 
-export function FlowLegend() {
+const workflowEdgeItems = [
+  { label: "Schedule chain", style: "solid", color: "bg-purple-500" },
+  { label: "Dimmed (non-workflow)", style: "solid", color: "bg-zinc-600" },
+];
+
+interface FlowLegendProps {
+  viewMode?: ViewMode;
+}
+
+export function FlowLegend({ viewMode }: FlowLegendProps = {}) {
   return (
     <div className="glass-dark rounded-lg p-3">
       <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
@@ -36,11 +47,11 @@ export function FlowLegend() {
       <div className="my-2 h-px bg-zinc-700" />
 
       <div className="space-y-1.5">
-        {edgeItems.map((item) => (
+        {(viewMode === "workflow" ? workflowEdgeItems : edgeItems).map((item) => (
           <div key={item.label} className="flex items-center gap-2">
             <div className="flex h-3 w-6 items-center">
               <div
-                className={`h-0.5 w-full bg-violet-500/50 ${item.style === "dashed" ? "border-t border-dashed border-violet-500/50 bg-transparent" : ""}`}
+                className={`h-0.5 w-full ${item.color || "bg-violet-500/50"} ${item.style === "dashed" ? "border-t border-dashed border-violet-500/50 bg-transparent" : ""}`}
                 style={item.style === "dashed" ? { borderStyle: "dashed" } : undefined}
               />
             </div>
