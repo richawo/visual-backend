@@ -144,8 +144,10 @@ function FlowDiagramInner({
           pannable
           zoomable
         />
-        <FlowControls />
-        <FlowLegend />
+        <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-2">
+          <FlowLegend />
+          <FlowControls />
+        </div>
       </ReactFlow>
     </div>
   );

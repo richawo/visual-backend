@@ -9,7 +9,6 @@ import Link from "next/link";
 import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, getFileGroups } from "@/lib/graph";
 import { FlowDiagram, ViewToggle, FunctionsSidebar, type ViewMode } from "@/components/flow";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { SubtleAuroraBackground } from "@/components/background/SubtleAuroraBackground";
 
 interface AnalysisState {
   status: "idle" | "analyzing" | "saving" | "done" | "error";
@@ -41,15 +40,25 @@ export default function ProjectPage() {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  // Handle node click - show details panel for non-group nodes
+  // Handle group expansion
+  const handleExpandGroup = useCallback((groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      next.add(groupId);
+      return next;
+    });
+  }, []);
+
+  // Handle node click - expand group nodes or show details
   const handleNodeClick = useCallback((nodeId: string) => {
-    // Don't show details for group nodes
+    // Expand group nodes on single click
     if (nodeId.startsWith("group-")) {
+      handleExpandGroup(nodeId);
       return;
     }
     setSelectedNodeId(nodeId);
     setShowDetails(true);
-  }, []);
+  }, [handleExpandGroup]);
 
   // Handle closing the details panel
   const handleCloseDetails = useCallback(() => {
@@ -71,22 +80,6 @@ export default function ProjectPage() {
       setExpandedGroups(new Set()); // Clear expanded groups when showing all
     }
   }, []);
-
-  // Handle group expansion
-  const handleExpandGroup = useCallback((groupId: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      next.add(groupId);
-      return next;
-    });
-  }, []);
-
-  // Handle node double-click (expand group nodes)
-  const handleNodeDoubleClick = useCallback((nodeId: string, nodeType: string) => {
-    if (nodeType === "group") {
-      handleExpandGroup(nodeId);
-    }
-  }, [handleExpandGroup]);
 
   // Handle collapse all (return to grouped view)
   const handleCollapseAll = useCallback(() => {
@@ -377,8 +370,7 @@ export default function ProjectPage() {
   // Loading state
   if (project === undefined) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center">
-        <SubtleAuroraBackground />
+      <div className="relative z-10 flex min-h-screen items-center justify-center">
         <div className="text-center">
           <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-violet-500" />
           <p className="text-zinc-400">Loading project...</p>
@@ -390,8 +382,7 @@ export default function ProjectPage() {
   // Not found
   if (project === null) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center">
-        <SubtleAuroraBackground />
+      <div className="relative z-10 flex min-h-screen items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-zinc-50">
             Project not found
@@ -421,10 +412,9 @@ export default function ProjectPage() {
   const totalConnections = edges?.length ?? 0;
 
   return (
-    <div className="relative flex h-screen flex-col overflow-hidden">
-      <SubtleAuroraBackground />
+    <div className="relative z-10 flex h-screen flex-col overflow-hidden">
       {/* Minimal Header */}
-      <header className="relative z-10 flex items-center justify-between border-b border-white/5 bg-zinc-950/50 backdrop-blur-sm px-4 py-2.5">
+      <header className="relative z-10 flex items-center justify-between bg-zinc-950/50 backdrop-blur-sm px-4 py-2.5">
         <div className="flex items-center gap-4">
           <Link
             href="/"
@@ -444,31 +434,30 @@ export default function ProjectPage() {
               />
             </svg>
           </Link>
-          <h1 className="font-semibold text-zinc-100">
-            {project.name}
-          </h1>
+          <div className="flex flex-col">
+            <h1 className="font-semibold text-zinc-100">
+              {project.name}
+            </h1>
 
-          {/* Inline Stats - only show when ready */}
-          {project.status === "ready" && nodes && (
-            <div className="flex items-center gap-1 text-sm">
-              <span className="text-zinc-500">|</span>
-              <span className="text-zinc-400">{totalFunctions}</span>
-              <span className="text-zinc-500">fn</span>
-              <span className="mx-1 text-zinc-600">&bull;</span>
-              <span className="text-zinc-400">{totalConnections}</span>
-              <span className="text-zinc-500">conn</span>
-              <span className="mx-1 text-zinc-600">&bull;</span>
-              <span className="text-blue-400">{queryCount}Q</span>
-              <span className="mx-1 text-zinc-600">&bull;</span>
-              <span className="text-orange-400">{mutationCount}M</span>
-              {actionCount > 0 && (
-                <>
-                  <span className="mx-1 text-zinc-600">&bull;</span>
-                  <span className="text-purple-400">{actionCount}A</span>
-                </>
-              )}
-            </div>
-          )}
+            {/* Stats row - below title */}
+            {project.status === "ready" && nodes && (
+              <div className="flex items-center gap-2 text-xs text-zinc-500">
+                <span>{totalFunctions} functions</span>
+                <span className="text-zinc-600">•</span>
+                <span>{totalConnections} connections</span>
+                <span className="text-zinc-600">•</span>
+                <span className="text-blue-400">{queryCount} queries</span>
+                <span className="text-zinc-600">•</span>
+                <span className="text-orange-400">{mutationCount} mutations</span>
+                {actionCount > 0 && (
+                  <>
+                    <span className="text-zinc-600">•</span>
+                    <span className="text-purple-400">{actionCount} actions</span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -477,17 +466,6 @@ export default function ProjectPage() {
             <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
           )}
 
-          {/* Status indicator */}
-          <div className="flex items-center gap-2">
-            <div className={`h-2 w-2 rounded-full ${
-              project.status === "ready" ? "bg-green-500"
-                : project.status === "processing" ? "bg-yellow-500 animate-pulse"
-                : "bg-red-500"
-            }`} />
-            <span className="text-xs text-zinc-500">
-              {isAnalyzing ? analysisState.status : project.status}
-            </span>
-          </div>
         </div>
       </header>
 
@@ -582,7 +560,6 @@ export default function ProjectPage() {
                     initialNodes={graph.nodes}
                     initialEdges={graph.edges}
                     onNodeClick={handleNodeClick}
-                    onNodeDoubleClick={handleNodeDoubleClick}
                     onNodePositionChange={handleNodePositionChange}
                   />
                 )}
@@ -601,6 +578,7 @@ export default function ProjectPage() {
                 onCloseDetails={handleCloseDetails}
                 projectId={projectId}
                 onNavigateToNode={handleNavigateToNode}
+                hasBreadcrumbs={expandedGroups.size > 0 || viewMode === "expanded"}
               />
             )}
           </>

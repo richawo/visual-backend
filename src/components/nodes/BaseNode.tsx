@@ -8,7 +8,7 @@ interface BaseNodeProps {
   selected?: boolean;
 }
 
-// Color configurations for each node type with premium glassmorphic styling
+// Color configurations for each node type with white backgrounds and colored borders
 const nodeStyles: Record<
   ConvexNodeType,
   {
@@ -23,94 +23,94 @@ const nodeStyles: Record<
   }
 > = {
   query: {
-    bg: "bg-blue-950/60 backdrop-blur-sm",
-    border: "border-blue-500/40",
-    text: "text-blue-100",
+    bg: "bg-white",
+    border: "border-blue-500",
+    text: "text-zinc-800",
     badge: "bg-blue-500",
     badgeText: "text-white",
     icon: "Q",
-    selectedGlow: "shadow-lg shadow-blue-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-blue-500/20",
+    selectedGlow: "shadow-lg shadow-blue-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-blue-500/25",
   },
   mutation: {
-    bg: "bg-orange-950/60 backdrop-blur-sm",
-    border: "border-orange-500/40",
-    text: "text-orange-100",
+    bg: "bg-white",
+    border: "border-orange-500",
+    text: "text-zinc-800",
     badge: "bg-orange-500",
     badgeText: "text-white",
     icon: "M",
-    selectedGlow: "shadow-lg shadow-orange-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-orange-500/20",
+    selectedGlow: "shadow-lg shadow-orange-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-orange-500/25",
   },
   action: {
-    bg: "bg-purple-950/60 backdrop-blur-sm",
-    border: "border-purple-500/40",
-    text: "text-purple-100",
+    bg: "bg-white",
+    border: "border-purple-500",
+    text: "text-zinc-800",
     badge: "bg-purple-500",
     badgeText: "text-white",
     icon: "A",
-    selectedGlow: "shadow-lg shadow-purple-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-purple-500/20",
+    selectedGlow: "shadow-lg shadow-purple-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-purple-500/25",
   },
   internalQuery: {
-    bg: "bg-blue-950/40 backdrop-blur-sm",
-    border: "border-blue-500/30 border-dashed",
-    text: "text-blue-200",
+    bg: "bg-white",
+    border: "border-blue-400 border-dashed",
+    text: "text-zinc-800",
     badge: "bg-blue-400",
     badgeText: "text-white",
     icon: "iQ",
-    selectedGlow: "shadow-lg shadow-blue-500/20",
-    hoverGlow: "hover:shadow-md hover:shadow-blue-500/15",
+    selectedGlow: "shadow-lg shadow-blue-500/25",
+    hoverGlow: "hover:shadow-md hover:shadow-blue-500/20",
   },
   internalMutation: {
-    bg: "bg-orange-950/40 backdrop-blur-sm",
-    border: "border-orange-500/30 border-dashed",
-    text: "text-orange-200",
+    bg: "bg-white",
+    border: "border-orange-400 border-dashed",
+    text: "text-zinc-800",
     badge: "bg-orange-400",
     badgeText: "text-white",
     icon: "iM",
-    selectedGlow: "shadow-lg shadow-orange-500/20",
-    hoverGlow: "hover:shadow-md hover:shadow-orange-500/15",
+    selectedGlow: "shadow-lg shadow-orange-500/25",
+    hoverGlow: "hover:shadow-md hover:shadow-orange-500/20",
   },
   internalAction: {
-    bg: "bg-purple-950/40 backdrop-blur-sm",
-    border: "border-purple-500/30 border-dashed",
-    text: "text-purple-200",
+    bg: "bg-white",
+    border: "border-purple-400 border-dashed",
+    text: "text-zinc-800",
     badge: "bg-purple-400",
     badgeText: "text-white",
     icon: "iA",
-    selectedGlow: "shadow-lg shadow-purple-500/20",
-    hoverGlow: "hover:shadow-md hover:shadow-purple-500/15",
+    selectedGlow: "shadow-lg shadow-purple-500/25",
+    hoverGlow: "hover:shadow-md hover:shadow-purple-500/20",
   },
   httpAction: {
-    bg: "bg-green-950/60 backdrop-blur-sm",
-    border: "border-green-500/40",
-    text: "text-green-100",
+    bg: "bg-white",
+    border: "border-green-500",
+    text: "text-zinc-800",
     badge: "bg-green-500",
     badgeText: "text-white",
     icon: "H",
-    selectedGlow: "shadow-lg shadow-green-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-green-500/20",
+    selectedGlow: "shadow-lg shadow-green-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-green-500/25",
   },
   helper: {
-    bg: "bg-zinc-900/60 backdrop-blur-sm",
-    border: "border-zinc-500/40",
-    text: "text-zinc-300",
+    bg: "bg-white",
+    border: "border-zinc-400",
+    text: "text-zinc-800",
     badge: "bg-zinc-500",
     badgeText: "text-white",
     icon: "fn",
-    selectedGlow: "shadow-lg shadow-zinc-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-zinc-500/20",
+    selectedGlow: "shadow-lg shadow-zinc-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-zinc-500/25",
   },
   component: {
-    bg: "bg-cyan-950/60 backdrop-blur-sm",
-    border: "border-cyan-500/40",
-    text: "text-cyan-100",
+    bg: "bg-white",
+    border: "border-cyan-500",
+    text: "text-zinc-800",
     badge: "bg-cyan-500",
     badgeText: "text-white",
     icon: "UI",
-    selectedGlow: "shadow-lg shadow-cyan-500/25",
-    hoverGlow: "hover:shadow-md hover:shadow-cyan-500/20",
+    selectedGlow: "shadow-lg shadow-cyan-500/30",
+    hoverGlow: "hover:shadow-md hover:shadow-cyan-500/25",
   },
 };
 
@@ -126,7 +126,7 @@ export function BaseNode({ data, selected }: BaseNodeProps) {
         min-w-[180px] max-w-[220px] rounded-lg border-2 transition-all duration-200
         ${style.bg} ${style.border} ${style.hoverGlow}
         hover:scale-[1.01]
-        ${selected ? `ring-2 ring-violet-500 ring-offset-2 ring-offset-zinc-950 ${style.selectedGlow} animate-pulse-subtle` : ""}
+        ${selected ? `ring-2 ring-violet-500 ring-offset-2 ring-offset-white ${style.selectedGlow} animate-pulse-subtle` : ""}
       `}
     >
       {/* Target handle (top) */}
@@ -150,11 +150,11 @@ export function BaseNode({ data, selected }: BaseNodeProps) {
 
       {/* Body with file info */}
       <div className="px-3 py-2">
-        <p className="truncate text-xs text-zinc-400">
+        <p className="truncate text-xs text-zinc-500">
           {fileName}:{data.lineNumber}
         </p>
         {data.description && (
-          <p className="mt-1 truncate text-xs text-zinc-300">
+          <p className="mt-1 truncate text-xs text-zinc-600">
             {data.description}
           </p>
         )}

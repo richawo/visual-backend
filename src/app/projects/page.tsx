@@ -2,8 +2,8 @@
 
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { AuroraBackground } from "@/components/background/AuroraBackground";
 import Link from "next/link";
+import { TransitionLink } from "@/components/ui/TransitionLink";
 import { Id } from "../../../convex/_generated/dataModel";
 
 export default function ProjectsPage() {
@@ -33,8 +33,6 @@ export default function ProjectsPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <AuroraBackground />
-
       <main className="relative z-10 mx-auto max-w-4xl px-6 py-16">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
@@ -86,7 +84,7 @@ export default function ProjectsPage() {
         ) : (
           <div className="flex flex-col gap-3">
             {projects.map((project) => (
-              <Link
+              <TransitionLink
                 key={project._id}
                 href={`/project/${project._id}`}
                 className="group glass-dark flex items-center justify-between rounded-xl p-5 transition-all duration-200 hover:-translate-x-1 hover:bg-zinc-800/70 hover:shadow-lg hover:shadow-violet-500/10"
@@ -185,7 +183,7 @@ export default function ProjectsPage() {
                     </svg>
                   </button>
                 </div>
-              </Link>
+              </TransitionLink>
             ))}
           </div>
         )}

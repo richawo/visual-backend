@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import JSZip from "jszip";
 import { api } from "../../../convex/_generated/api";
+import { usePageTransition } from "@/components/providers/PageTransitionProvider";
 
 type UploadStatus = "idle" | "reading" | "validating" | "uploading" | "error";
 
@@ -19,6 +20,7 @@ interface UploadZoneProps {
 
 export function UploadZone({ variant = "default" }: UploadZoneProps) {
   const router = useRouter();
+  const { startTransition } = usePageTransition();
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -108,13 +110,16 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
         const projectName = file.name.replace(/\.zip$/i, "");
 
         const projectId = await processFiles(files, projectName);
-        router.push(`/project/${projectId}`);
+        startTransition();
+        setTimeout(() => {
+          router.push(`/project/${projectId}`);
+        }, 350);
       } catch (err) {
         setStatus("error");
         setError(err instanceof Error ? err.message : "Failed to process file");
       }
     },
-    [processFiles, router]
+    [processFiles, router, startTransition]
   );
 
   const handleFolderUpload = useCallback(
@@ -153,13 +158,16 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
         const projectName = firstPath.split("/")[0] || "Uploaded Project";
 
         const projectId = await processFiles(files, projectName);
-        router.push(`/project/${projectId}`);
+        startTransition();
+        setTimeout(() => {
+          router.push(`/project/${projectId}`);
+        }, 350);
       } catch (err) {
         setStatus("error");
         setError(err instanceof Error ? err.message : "Failed to process folder");
       }
     },
-    [processFiles, router]
+    [processFiles, router, startTransition]
   );
 
   const handleDrop = useCallback(

@@ -4,7 +4,6 @@ import { useRef } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { UploadZone } from "@/components/upload/UploadZone";
-import { AuroraBackground } from "@/components/background/AuroraBackground";
 import { RecentProjectsToasts } from "@/components/projects/RecentProjectsToasts";
 import { Typewriter } from "@/components/ui/Typewriter";
 import { FlowArrow } from "@/components/ui/FlowArrow";
@@ -32,9 +31,7 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <AuroraBackground />
-
-      <main className="relative flex min-h-screen flex-col items-center justify-center px-6">
+      <main className="relative z-10 flex min-h-screen flex-col items-center justify-center px-6">
         <div className="w-full max-w-2xl text-center">
           <h1 className="text-5xl font-bold tracking-tight text-white sm:text-6xl">
             Visual Backend

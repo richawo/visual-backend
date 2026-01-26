@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, RefObject } from "react";
 import { Id } from "../../../convex/_generated/dataModel";
+import { TransitionLink } from "@/components/ui/TransitionLink";
 
 interface Project {
   _id: Id<"projects">;
@@ -88,7 +88,7 @@ export function RecentProjectsToasts({ projects, onDelete, containerRef }: Recen
     >
       <div className="flex flex-col gap-3">
         {displayedProjects.map((project) => (
-          <Link
+          <TransitionLink
             key={project._id}
             href={`/project/${project._id}`}
             className="group glass-dark flex items-center justify-between rounded-xl p-4 transition-all duration-200 hover:scale-[1.01] hover:bg-zinc-800/70 hover:shadow-lg hover:shadow-violet-500/10"
@@ -137,18 +137,18 @@ export function RecentProjectsToasts({ projects, onDelete, containerRef }: Recen
                 />
               </svg>
             </button>
-          </Link>
+          </TransitionLink>
         ))}
       </div>
 
       {/* "+X more projects" link */}
       {remainingCount > 0 && (
-        <Link
+        <TransitionLink
           href="/projects"
           className="glass-dark rounded-xl p-3 text-center text-sm text-zinc-400 transition-all duration-200 hover:scale-[1.01] hover:bg-zinc-800/70 hover:text-violet-300 hover:shadow-lg hover:shadow-violet-500/10"
         >
           +{remainingCount} more project{remainingCount > 1 ? "s" : ""}
-        </Link>
+        </TransitionLink>
       )}
     </div>
   );

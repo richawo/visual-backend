@@ -16,6 +16,7 @@ interface FunctionsSidebarProps {
   onCloseDetails: () => void;
   projectId: Id<"projects">;
   onNavigateToNode: (nodeId: string) => void;
+  hasBreadcrumbs?: boolean;
 }
 
 // Type badge configurations
@@ -41,6 +42,7 @@ export function FunctionsSidebar({
   onCloseDetails,
   projectId,
   onNavigateToNode,
+  hasBreadcrumbs,
 }: FunctionsSidebarProps) {
   // Filter out group nodes and sort by type then name
   const functionNodes = useMemo(() => {
@@ -68,17 +70,19 @@ export function FunctionsSidebar({
       });
   }, [nodes]);
 
+  const topClass = hasBreadcrumbs ? "top-14" : "top-4";
+
   // If collapsed, show only toggle button
   if (isCollapsed) {
     return (
-      <div className="flex h-full flex-col items-center bg-zinc-950/50 backdrop-blur-sm border-l border-white/5 py-4">
+      <div className={`absolute right-4 ${topClass} z-20 flex flex-col items-center gap-3 rounded-xl bg-zinc-950/80 backdrop-blur-md border border-white/10 shadow-2xl shadow-black/50 py-3 px-1.5 transition-all duration-200`}>
         <button
           onClick={onToggleCollapse}
-          className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
+          className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
           title="Show functions sidebar"
         >
           <svg
-            className="h-5 w-5"
+            className="h-4 w-4"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -91,15 +95,15 @@ export function FunctionsSidebar({
             />
           </svg>
         </button>
-        <div className="mt-4 -rotate-90 whitespace-nowrap text-xs font-medium text-zinc-500">
+        <span className="text-xs font-medium text-zinc-500 [writing-mode:vertical-rl]">
           {functionNodes.length} functions
-        </div>
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full w-72 flex-col bg-zinc-950/50 backdrop-blur-sm border-l border-white/5">
+    <div className={`absolute right-4 ${topClass} bottom-4 w-72 flex flex-col rounded-xl bg-zinc-950/80 backdrop-blur-md border border-white/10 shadow-2xl shadow-black/50 z-20 overflow-hidden transition-all duration-200`}>
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
         {showDetails ? (

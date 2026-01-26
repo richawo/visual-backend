@@ -17,7 +17,7 @@ const edgeItems = [
 
 export function FlowLegend() {
   return (
-    <div className="glass-dark absolute right-4 top-4 z-10 rounded-lg p-3">
+    <div className="glass-dark rounded-lg p-3">
       <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
         Legend
       </h4>

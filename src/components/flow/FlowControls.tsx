@@ -15,7 +15,7 @@ export function FlowControls({ onFitView }: FlowControlsProps) {
   };
 
   return (
-    <div className="glass-dark absolute bottom-4 left-4 z-10 flex flex-col gap-1 rounded-lg p-1">
+    <div className="glass-dark flex items-center gap-1 rounded-lg p-1">
       <button
         onClick={() => zoomIn({ duration: 200 })}
         className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
@@ -36,7 +36,7 @@ export function FlowControls({ onFitView }: FlowControlsProps) {
         </svg>
       </button>
 
-      <div className="my-1 h-px bg-zinc-700" />
+      <div className="mx-0.5 h-5 w-px bg-zinc-700" />
 
       <button
         onClick={handleFitView}
