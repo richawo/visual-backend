@@ -267,18 +267,10 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
       >
-        <div
-          className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full transition-all duration-300 ${
-            status === "error"
-              ? "bg-red-500/20"
-              : isDragging
-                ? "bg-violet-500/30 ring-2 ring-violet-400/50"
-                : "bg-violet-500/10 ring-1 ring-violet-400/20"
-          }`}
-        >
+        <div className="mx-auto mb-4 flex items-center justify-center">
           {status === "reading" || status === "validating" || status === "uploading" ? (
             <svg
-              className="h-6 w-6 animate-spin text-violet-400"
+              className="h-12 w-12 animate-spin text-violet-400"
               fill="none"
               viewBox="0 0 24 24"
             >
@@ -298,7 +290,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             </svg>
           ) : status === "error" ? (
             <svg
-              className="h-6 w-6 text-red-400"
+              className="h-12 w-12 text-red-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -312,7 +304,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             </svg>
           ) : (
             <svg
-              className={`h-6 w-6 transition-all duration-300 ${
+              className={`h-12 w-12 transition-all duration-300 ${
                 isDragging
                   ? "text-violet-400 upload-icon-glow-active scale-110"
                   : "text-violet-400/70 upload-icon-glow"
@@ -320,13 +312,6 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
               fill="none"
               viewBox="0 0 24 24"
             >
-              {/* Circle */}
-              <path
-                d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeOpacity={0.5}
-              />
               {/* Arrow */}
               <g className="animate-upload-float">
                 <path
@@ -424,18 +409,10 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
-      <div
-        className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
-          status === "error"
-            ? "bg-red-100 dark:bg-red-900"
-            : isDragging
-              ? "bg-blue-100 dark:bg-blue-900"
-              : "bg-zinc-100 dark:bg-zinc-800"
-        }`}
-      >
+      <div className="mx-auto mb-4 flex items-center justify-center">
         {status === "reading" || status === "validating" || status === "uploading" ? (
           <svg
-            className="h-6 w-6 animate-spin text-blue-500"
+            className="h-12 w-12 animate-spin text-blue-500"
             fill="none"
             viewBox="0 0 24 24"
           >
@@ -455,7 +432,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
           </svg>
         ) : status === "error" ? (
           <svg
-            className="h-6 w-6 text-red-500"
+            className="h-12 w-12 text-red-500"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -469,7 +446,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
           </svg>
         ) : (
           <svg
-            className={`h-6 w-6 transition-all duration-300 ${
+            className={`h-12 w-12 transition-all duration-300 ${
               isDragging
                 ? "text-blue-500 scale-110"
                 : "text-zinc-500"
@@ -477,13 +454,6 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             fill="none"
             viewBox="0 0 24 24"
           >
-            {/* Circle */}
-            <path
-              d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeOpacity={0.5}
-            />
             {/* Arrow */}
             <g className="animate-upload-float">
               <path
