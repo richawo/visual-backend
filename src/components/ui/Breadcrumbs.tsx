@@ -19,7 +19,7 @@ export function Breadcrumbs({ items, onNavigate }: BreadcrumbsProps) {
         <span key={item.id} className="flex items-center gap-1">
           {index > 0 && (
             <svg
-              className="h-4 w-4 text-zinc-400"
+              className="h-4 w-4 text-zinc-500"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -36,8 +36,8 @@ export function Breadcrumbs({ items, onNavigate }: BreadcrumbsProps) {
             onClick={() => onNavigate(item.id)}
             className={`rounded px-2 py-1 transition-colors ${
               index === items.length - 1
-                ? "font-medium text-zinc-900 dark:text-zinc-100"
-                : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                ? "font-medium text-zinc-100"
+                : "text-zinc-400 hover:bg-violet-500/10 hover:text-violet-300"
             }`}
           >
             {item.label}

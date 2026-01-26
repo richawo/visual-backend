@@ -17,8 +17,8 @@ const edgeItems = [
 
 export function FlowLegend() {
   return (
-    <div className="absolute right-4 top-4 z-10 rounded-lg border border-zinc-200 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/95">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+    <div className="glass-dark absolute right-4 top-4 z-10 rounded-lg p-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
         Legend
       </h4>
 
@@ -26,25 +26,25 @@ export function FlowLegend() {
         {legendItems.map((item) => (
           <div key={item.type} className="flex items-center gap-2">
             <div
-              className={`h-3 w-3 rounded ${item.color} ${item.dashed ? "border border-dashed border-zinc-400" : ""}`}
+              className={`h-3 w-3 rounded ${item.color} ${item.dashed ? "border border-dashed border-zinc-500" : ""}`}
             />
-            <span className="text-xs text-zinc-600 dark:text-zinc-300">{item.label}</span>
+            <span className="text-xs text-zinc-300">{item.label}</span>
           </div>
         ))}
       </div>
 
-      <div className="my-2 h-px bg-zinc-200 dark:bg-zinc-600" />
+      <div className="my-2 h-px bg-zinc-700" />
 
       <div className="space-y-1.5">
         {edgeItems.map((item) => (
           <div key={item.label} className="flex items-center gap-2">
             <div className="flex h-3 w-6 items-center">
               <div
-                className={`h-0.5 w-full bg-zinc-400 ${item.style === "dashed" ? "border-t border-dashed border-zinc-400 bg-transparent" : ""}`}
+                className={`h-0.5 w-full bg-violet-500/50 ${item.style === "dashed" ? "border-t border-dashed border-violet-500/50 bg-transparent" : ""}`}
                 style={item.style === "dashed" ? { borderStyle: "dashed" } : undefined}
               />
             </div>
-            <span className="text-xs text-zinc-600 dark:text-zinc-300">{item.label}</span>
+            <span className="text-xs text-zinc-300">{item.label}</span>
           </div>
         ))}
       </div>

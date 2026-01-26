@@ -7,9 +7,9 @@ import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import Link from "next/link";
 import { calculateNodePositions, buildGraph, buildGroupedGraph, buildPartiallyExpandedGraph, getFileGroups } from "@/lib/graph";
-import { FlowDiagram, ViewToggle, type ViewMode } from "@/components/flow";
+import { FlowDiagram, ViewToggle, FunctionsSidebar, type ViewMode } from "@/components/flow";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { NodeDetails } from "@/components/nodes/NodeDetails";
+import { SubtleAuroraBackground } from "@/components/background/SubtleAuroraBackground";
 
 interface AnalysisState {
   status: "idle" | "analyzing" | "saving" | "done" | "error";
@@ -39,6 +39,7 @@ export default function ProjectPage() {
   const [showDetails, setShowDetails] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("grouped");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Handle node click - show details panel for non-group nodes
   const handleNodeClick = useCallback((nodeId: string) => {
@@ -376,10 +377,11 @@ export default function ProjectPage() {
   // Loading state
   if (project === undefined) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="relative flex min-h-screen items-center justify-center">
+        <SubtleAuroraBackground />
         <div className="text-center">
-          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100" />
-          <p className="text-zinc-600 dark:text-zinc-400">Loading project...</p>
+          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-violet-500" />
+          <p className="text-zinc-400">Loading project...</p>
         </div>
       </div>
     );
@@ -388,17 +390,18 @@ export default function ProjectPage() {
   // Not found
   if (project === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="relative flex min-h-screen items-center justify-center">
+        <SubtleAuroraBackground />
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+          <h1 className="text-2xl font-bold text-zinc-50">
             Project not found
           </h1>
-          <p className="mt-2 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-zinc-400">
             This project may have been deleted.
           </p>
           <Link
             href="/"
-            className="mt-4 inline-block text-blue-600 hover:underline dark:text-blue-400"
+            className="mt-4 inline-block text-violet-400 hover:text-violet-300 hover:underline"
           >
             Go back home
           </Link>
@@ -410,226 +413,152 @@ export default function ProjectPage() {
   const isAnalyzing =
     analysisState.status === "analyzing" || analysisState.status === "saving";
 
-  return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      {/* Header */}
-      <header className="border-b border-zinc-200 bg-white px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-            >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                />
-              </svg>
-            </Link>
-            <div>
-              <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-                {project.name}
-              </h1>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                {project.fileCount
-                  ? `${project.fileCount} files analyzed`
-                  : isAnalyzing
-                    ? analysisState.message
-                    : "Processing..."}
-              </p>
-            </div>
-          </div>
+  // Calculate stats for the header
+  const queryCount = nodes?.filter((n) => n.type === "query").length ?? 0;
+  const mutationCount = nodes?.filter((n) => n.type === "mutation").length ?? 0;
+  const actionCount = nodes?.filter((n) => n.type === "action").length ?? 0;
+  const totalFunctions = nodes?.length ?? 0;
+  const totalConnections = edges?.length ?? 0;
 
-          <div className="flex items-center gap-3">
-            <span
-              className={`rounded-full px-3 py-1 text-sm font-medium ${
-                project.status === "ready"
-                  ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
-                  : project.status === "processing"
-                    ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300"
-                    : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
-              }`}
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden">
+      <SubtleAuroraBackground />
+      {/* Minimal Header */}
+      <header className="relative z-10 flex items-center justify-between border-b border-white/5 bg-zinc-950/50 backdrop-blur-sm px-4 py-2.5">
+        <div className="flex items-center gap-4">
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-zinc-400 transition-colors hover:text-violet-300"
+          >
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
             >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 19l-7-7m0 0l7-7m-7 7h18"
+              />
+            </svg>
+          </Link>
+          <h1 className="font-semibold text-zinc-100">
+            {project.name}
+          </h1>
+
+          {/* Inline Stats - only show when ready */}
+          {project.status === "ready" && nodes && (
+            <div className="flex items-center gap-1 text-sm">
+              <span className="text-zinc-500">|</span>
+              <span className="text-zinc-400">{totalFunctions}</span>
+              <span className="text-zinc-500">fn</span>
+              <span className="mx-1 text-zinc-600">&bull;</span>
+              <span className="text-zinc-400">{totalConnections}</span>
+              <span className="text-zinc-500">conn</span>
+              <span className="mx-1 text-zinc-600">&bull;</span>
+              <span className="text-blue-400">{queryCount}Q</span>
+              <span className="mx-1 text-zinc-600">&bull;</span>
+              <span className="text-orange-400">{mutationCount}M</span>
+              {actionCount > 0 && (
+                <>
+                  <span className="mx-1 text-zinc-600">&bull;</span>
+                  <span className="text-purple-400">{actionCount}A</span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* View Toggle - only show when ready */}
+          {project.status === "ready" && nodes && (
+            <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
+          )}
+
+          {/* Status indicator */}
+          <div className="flex items-center gap-2">
+            <div className={`h-2 w-2 rounded-full ${
+              project.status === "ready" ? "bg-green-500"
+                : project.status === "processing" ? "bg-yellow-500 animate-pulse"
+                : "bg-red-500"
+            }`} />
+            <span className="text-xs text-zinc-500">
               {isAnalyzing ? analysisState.status : project.status}
             </span>
           </div>
         </div>
       </header>
 
-      {/* Main content */}
-      <main className="p-6">
+      {/* Main content - full screen */}
+      <main className="relative z-10 flex flex-1 overflow-hidden">
         {project.status === "processing" || isAnalyzing ? (
-          <div className="mx-auto max-w-md pt-20 text-center">
-            <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-zinc-200 border-t-blue-600 dark:border-zinc-700 dark:border-t-blue-400" />
-            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-              {analysisState.status === "analyzing"
-                ? "Analyzing your backend..."
-                : analysisState.status === "saving"
-                  ? "Saving results..."
-                  : "Processing..."}
-            </h2>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-              {analysisState.message || "Parsing TypeScript files and building the function graph."}
-            </p>
+          <div className="flex flex-1 items-center justify-center">
+            <div className="text-center">
+              <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-zinc-700 border-t-violet-500" />
+              <h2 className="text-xl font-semibold text-zinc-50">
+                {analysisState.status === "analyzing"
+                  ? "Analyzing your backend..."
+                  : analysisState.status === "saving"
+                    ? "Saving results..."
+                    : "Processing..."}
+              </h2>
+              <p className="mt-2 text-zinc-400">
+                {analysisState.message || "Parsing TypeScript files and building the function graph."}
+              </p>
+            </div>
           </div>
         ) : project.status === "error" ? (
-          <div className="mx-auto max-w-md pt-20 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900">
-              <svg
-                className="h-6 w-6 text-red-600 dark:text-red-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+          <div className="flex flex-1 items-center justify-center">
+            <div className="text-center">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20 border border-red-500/30">
+                <svg
+                  className="h-6 w-6 text-red-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+              </div>
+              <h2 className="text-xl font-semibold text-zinc-50">
+                Analysis failed
+              </h2>
+              <p className="mt-2 text-zinc-400">
+                {project.errorMessage || "An unknown error occurred."}
+              </p>
+              <Link
+                href="/"
+                className="mt-4 inline-block text-violet-400 hover:text-violet-300 hover:underline"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
+                Try uploading again
+              </Link>
             </div>
-            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-              Analysis failed
-            </h2>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-              {project.errorMessage || "An unknown error occurred."}
-            </p>
-            <Link
-              href="/"
-              className="mt-4 inline-block text-blue-600 hover:underline dark:text-blue-400"
-            >
-              Try uploading again
-            </Link>
           </div>
         ) : (
-          <div className="mx-auto max-w-7xl">
-            <div className="mb-6 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                Analysis Complete
-              </h2>
-              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800">
-                  <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                    {nodes?.length ?? 0}
-                  </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Functions
-                  </p>
-                </div>
-                <div className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800">
-                  <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                    {edges?.length ?? 0}
-                  </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Connections
-                  </p>
-                </div>
-                <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/30">
-                  <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">
-                    {nodes?.filter((n) => n.type === "query").length ?? 0}
-                  </p>
-                  <p className="text-sm text-blue-600 dark:text-blue-400">
-                    Queries
-                  </p>
-                </div>
-                <div className="rounded-lg bg-orange-50 p-4 dark:bg-orange-900/30">
-                  <p className="text-2xl font-bold text-orange-700 dark:text-orange-300">
-                    {nodes?.filter((n) => n.type === "mutation").length ?? 0}
-                  </p>
-                  <p className="text-sm text-orange-600 dark:text-orange-400">
-                    Mutations
-                  </p>
-                </div>
-              </div>
-
-              {/* Function list */}
-              {nodes && nodes.length > 0 && (
-                <div className="mt-6">
-                  <h3 className="mb-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                    Detected Functions
-                  </h3>
-                  <div className="max-h-64 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-zinc-100 dark:bg-zinc-800">
-                        <tr>
-                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
-                            Name
-                          </th>
-                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
-                            Type
-                          </th>
-                          <th className="px-4 py-2 text-left font-medium text-zinc-600 dark:text-zinc-400">
-                            File
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
-                        {nodes.map((node) => (
-                          <tr
-                            key={node._id}
-                            className="hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                          >
-                            <td className="px-4 py-2 font-mono text-zinc-900 dark:text-zinc-100">
-                              {node.name}
-                            </td>
-                            <td className="px-4 py-2">
-                              <span
-                                className={`rounded px-2 py-0.5 text-xs font-medium ${
-                                  node.type === "query"
-                                    ? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"
-                                    : node.type === "mutation"
-                                      ? "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300"
-                                      : node.type === "action"
-                                        ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
-                                        : "bg-zinc-100 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300"
-                                }`}
-                              >
-                                {node.type}
-                              </span>
-                            </td>
-                            <td className="px-4 py-2 text-zinc-500 dark:text-zinc-400">
-                              {node.filePath}:{node.lineNumber}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* React Flow Diagram with optional details panel */}
-            <div className="flex gap-4">
-              {/* Main diagram */}
-              <div className={`overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 transition-all ${showDetails ? "flex-1" : "w-full"}`}>
-                {/* View Controls */}
-                <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-                  <div className="flex items-center gap-4">
-                    <ViewToggle mode={viewMode} onChange={handleViewModeChange} />
-                    {(expandedGroups.size > 0 || viewMode === "expanded") && (
-                      <Breadcrumbs
-                        items={breadcrumbItems}
-                        onNavigate={handleBreadcrumbNavigate}
-                      />
-                    )}
-                  </div>
+          <>
+            {/* Full-screen Flow Diagram */}
+            <div className="flex flex-1 flex-col overflow-hidden">
+              {/* Breadcrumbs bar - only show when expanded */}
+              {(expandedGroups.size > 0 || viewMode === "expanded") && (
+                <div className="flex items-center justify-between border-b border-white/5 bg-zinc-950/30 px-4 py-2">
+                  <Breadcrumbs
+                    items={breadcrumbItems}
+                    onNavigate={handleBreadcrumbNavigate}
+                  />
                   {expandedGroups.size > 0 && (
                     <button
                       onClick={handleCollapseAll}
-                      className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                      className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
                     >
                       <svg
-                        className="h-4 w-4"
+                        className="h-3.5 w-3.5"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -641,36 +570,40 @@ export default function ProjectPage() {
                           d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                         />
                       </svg>
-                      Reset View
+                      Reset
                     </button>
                   )}
                 </div>
-                <div className="h-[600px]">
-                  {graph && (
-                    <FlowDiagram
-                      initialNodes={graph.nodes}
-                      initialEdges={graph.edges}
-                      onNodeClick={handleNodeClick}
-                      onNodeDoubleClick={handleNodeDoubleClick}
-                      onNodePositionChange={handleNodePositionChange}
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* Details panel */}
-              {showDetails && (
-                <div className="w-96 flex-shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-                  <NodeDetails
-                    nodeId={selectedNodeId as Id<"nodes"> | null}
-                    projectId={projectId}
-                    onClose={handleCloseDetails}
-                    onNavigateToNode={handleNavigateToNode}
-                  />
-                </div>
               )}
+              {/* Flow diagram fills remaining space */}
+              <div className="flex-1">
+                {graph && (
+                  <FlowDiagram
+                    initialNodes={graph.nodes}
+                    initialEdges={graph.edges}
+                    onNodeClick={handleNodeClick}
+                    onNodeDoubleClick={handleNodeDoubleClick}
+                    onNodePositionChange={handleNodePositionChange}
+                  />
+                )}
+              </div>
             </div>
-          </div>
+
+            {/* Functions Sidebar */}
+            {graph && (
+              <FunctionsSidebar
+                nodes={graph.nodes}
+                selectedNodeId={selectedNodeId}
+                onFunctionClick={handleNodeClick}
+                isCollapsed={isSidebarCollapsed}
+                onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                showDetails={showDetails}
+                onCloseDetails={handleCloseDetails}
+                projectId={projectId}
+                onNavigateToNode={handleNavigateToNode}
+              />
+            )}
+          </>
         )}
       </main>
     </div>

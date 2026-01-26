@@ -101,7 +101,10 @@ function FlowDiagramInner({
   };
 
   return (
-    <div className="h-full w-full">
+    <div className="relative h-full w-full">
+      {/* Subtle bottom glow effect (aurora-inspired) */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-violet-500/5 to-transparent" />
+
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -117,22 +120,27 @@ function FlowDiagramInner({
         maxZoom={2}
         defaultEdgeOptions={{
           type: "smoothstep",
-          style: { strokeWidth: 2 },
+          style: {
+            strokeWidth: 2,
+            stroke: "rgba(139, 92, 246, 0.5)",
+            strokeDasharray: "10 8",
+          },
+          animated: true,
         }}
         proOptions={{ hideAttribution: true }}
-        className="bg-zinc-50 dark:bg-zinc-950"
+        className="!bg-transparent"
       >
         <Background
           variant={BackgroundVariant.Dots}
           gap={20}
           size={1}
-          className="bg-zinc-50 dark:bg-zinc-950"
-          color="#d4d4d8"
+          className="!bg-transparent"
+          color="rgba(139, 92, 246, 0.06)"
         />
         <MiniMap
           nodeColor={getNodeColor}
-          maskColor="rgba(0, 0, 0, 0.1)"
-          className="!bottom-4 !right-4 !h-32 !w-48 rounded-lg border border-zinc-200 !bg-white shadow-lg dark:border-zinc-700 dark:!bg-zinc-800"
+          maskColor="rgba(0, 0, 0, 0.4)"
+          className="!bottom-4 !right-4 !h-32 !w-48 rounded-lg border border-violet-500/20 !bg-zinc-900/90 shadow-lg shadow-violet-500/10 backdrop-blur-sm"
           pannable
           zoomable
         />

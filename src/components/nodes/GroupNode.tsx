@@ -25,47 +25,63 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
     { type: "helper" as string, count: 0 }
   ).type as ConvexNodeType;
 
-  // Color based on dominant type
-  const colorMap: Record<string, { bg: string; border: string; accent: string }> = {
+  // Color based on dominant type with premium glassmorphic styling
+  const colorMap: Record<string, { bg: string; border: string; accent: string; hoverGlow: string; selectedGlow: string }> = {
     query: {
-      bg: "bg-blue-50 dark:bg-blue-950/30",
-      border: "border-blue-300 dark:border-blue-700",
+      bg: "bg-blue-950/50 backdrop-blur-sm",
+      border: "border-blue-500/30",
       accent: "bg-blue-500",
+      hoverGlow: "hover:shadow-blue-500/20",
+      selectedGlow: "shadow-blue-500/25",
     },
     mutation: {
-      bg: "bg-orange-50 dark:bg-orange-950/30",
-      border: "border-orange-300 dark:border-orange-700",
+      bg: "bg-orange-950/50 backdrop-blur-sm",
+      border: "border-orange-500/30",
       accent: "bg-orange-500",
+      hoverGlow: "hover:shadow-orange-500/20",
+      selectedGlow: "shadow-orange-500/25",
     },
     action: {
-      bg: "bg-purple-50 dark:bg-purple-950/30",
-      border: "border-purple-300 dark:border-purple-700",
+      bg: "bg-purple-950/50 backdrop-blur-sm",
+      border: "border-purple-500/30",
       accent: "bg-purple-500",
+      hoverGlow: "hover:shadow-purple-500/20",
+      selectedGlow: "shadow-purple-500/25",
     },
     internalQuery: {
-      bg: "bg-blue-50/50 dark:bg-blue-950/20",
-      border: "border-blue-200 dark:border-blue-800",
+      bg: "bg-blue-950/30 backdrop-blur-sm",
+      border: "border-blue-500/20",
       accent: "bg-blue-400",
+      hoverGlow: "hover:shadow-blue-500/15",
+      selectedGlow: "shadow-blue-500/20",
     },
     internalMutation: {
-      bg: "bg-orange-50/50 dark:bg-orange-950/20",
-      border: "border-orange-200 dark:border-orange-800",
+      bg: "bg-orange-950/30 backdrop-blur-sm",
+      border: "border-orange-500/20",
       accent: "bg-orange-400",
+      hoverGlow: "hover:shadow-orange-500/15",
+      selectedGlow: "shadow-orange-500/20",
     },
     internalAction: {
-      bg: "bg-purple-50/50 dark:bg-purple-950/20",
-      border: "border-purple-200 dark:border-purple-800",
+      bg: "bg-purple-950/30 backdrop-blur-sm",
+      border: "border-purple-500/20",
       accent: "bg-purple-400",
+      hoverGlow: "hover:shadow-purple-500/15",
+      selectedGlow: "shadow-purple-500/20",
     },
     httpAction: {
-      bg: "bg-green-50 dark:bg-green-950/30",
-      border: "border-green-300 dark:border-green-700",
+      bg: "bg-green-950/50 backdrop-blur-sm",
+      border: "border-green-500/30",
       accent: "bg-green-500",
+      hoverGlow: "hover:shadow-green-500/20",
+      selectedGlow: "shadow-green-500/25",
     },
     helper: {
-      bg: "bg-zinc-50 dark:bg-zinc-900/50",
-      border: "border-zinc-300 dark:border-zinc-700",
+      bg: "bg-zinc-900/50 backdrop-blur-sm",
+      border: "border-zinc-500/30",
       accent: "bg-zinc-500",
+      hoverGlow: "hover:shadow-zinc-500/20",
+      selectedGlow: "shadow-zinc-500/25",
     },
   };
 
@@ -86,16 +102,16 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
   return (
     <div
       className={`
-        min-w-[200px] max-w-[260px] cursor-pointer rounded-xl border-2 shadow-md transition-all
-        ${colors.bg} ${colors.border}
-        ${selected ? "shadow-xl ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-zinc-900" : "hover:shadow-lg hover:scale-[1.02]"}
+        min-w-[200px] max-w-[260px] cursor-pointer rounded-xl border-2 transition-all duration-200
+        ${colors.bg} ${colors.border} ${colors.hoverGlow}
+        ${selected ? `ring-2 ring-violet-500 ring-offset-2 ring-offset-zinc-950 shadow-lg ${colors.selectedGlow} animate-pulse-subtle` : "hover:shadow-lg hover:scale-[1.02]"}
       `}
     >
       {/* Target handle */}
       <Handle
         type="target"
         position={Position.Top}
-        className="!h-4 !w-4 !border-2 !border-white !bg-zinc-400 dark:!border-zinc-800"
+        className="!h-4 !w-4 !border-2 !border-zinc-800 !bg-zinc-400"
       />
 
       {/* Header */}
@@ -116,10 +132,10 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+          <h3 className="truncate font-semibold text-zinc-100">
             {data.label}
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-400">
             {data.functionCount} function{data.functionCount !== 1 ? "s" : ""}
           </p>
         </div>
@@ -135,14 +151,14 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
               return (
                 <span
                   key={type}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-xs dark:bg-zinc-800/80"
+                  className="inline-flex items-center gap-1 rounded-full bg-zinc-800/60 px-2 py-0.5 text-xs"
                 >
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold text-white ${iconInfo.color}`}
                   >
                     {iconInfo.icon}
                   </span>
-                  <span className="text-zinc-600 dark:text-zinc-300">{count}</span>
+                  <span className="text-zinc-300">{count}</span>
                 </span>
               );
             })}
@@ -151,7 +167,7 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
 
       {/* Expand hint */}
       <div className="border-t border-inherit px-4 py-2 text-center">
-        <span className="text-xs text-zinc-400 dark:text-zinc-500">
+        <span className="text-xs text-zinc-500">
           Double-click to expand
         </span>
       </div>
@@ -160,7 +176,7 @@ export function GroupNode({ data, selected }: GroupNodeProps) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!h-4 !w-4 !border-2 !border-white !bg-zinc-400 dark:!border-zinc-800"
+        className="!h-4 !w-4 !border-2 !border-zinc-800 !bg-zinc-400"
       />
     </div>
   );

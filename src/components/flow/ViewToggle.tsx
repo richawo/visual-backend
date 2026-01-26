@@ -9,13 +9,13 @@ interface ViewToggleProps {
 
 export function ViewToggle({ mode, onChange }: ViewToggleProps) {
   return (
-    <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-800">
+    <div className="glass-dark inline-flex rounded-lg p-1">
       <button
         onClick={() => onChange("grouped")}
         className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           mode === "grouped"
-            ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
-            : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            ? "bg-violet-500/20 text-violet-300"
+            : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/50"
         }`}
       >
         <svg
@@ -37,8 +37,8 @@ export function ViewToggle({ mode, onChange }: ViewToggleProps) {
         onClick={() => onChange("expanded")}
         className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
           mode === "expanded"
-            ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
-            : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            ? "bg-violet-500/20 text-violet-300"
+            : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/50"
         }`}
       >
         <svg

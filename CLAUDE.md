@@ -67,3 +67,7 @@ Copy `.env.local.example` to `.env.local` and set `NEXT_PUBLIC_CONVEX_URL` (get 
 - Path alias: `@/*` maps to `src/*`
 - Client components use `"use client"` directive
 - Convex hooks: `useQuery`, `useMutation` from `convex/react`
+
+## Verification
+
+Changes that can be verified visually (UI changes, styling, layout, interactions) MUST be verified using Agent Browser. Do NOT use Playwright directly - use the Agent Browser skill instead. Navigate to `localhost:3000` and confirm the changes work as expected before considering the task complete.

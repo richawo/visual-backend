@@ -15,10 +15,10 @@ export function FlowControls({ onFitView }: FlowControlsProps) {
   };
 
   return (
-    <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-1 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+    <div className="glass-dark absolute bottom-4 left-4 z-10 flex flex-col gap-1 rounded-lg p-1">
       <button
         onClick={() => zoomIn({ duration: 200 })}
-        className="flex h-8 w-8 items-center justify-center rounded text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-700"
+        className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
         title="Zoom in"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -28,7 +28,7 @@ export function FlowControls({ onFitView }: FlowControlsProps) {
 
       <button
         onClick={() => zoomOut({ duration: 200 })}
-        className="flex h-8 w-8 items-center justify-center rounded text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-700"
+        className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
         title="Zoom out"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -36,11 +36,11 @@ export function FlowControls({ onFitView }: FlowControlsProps) {
         </svg>
       </button>
 
-      <div className="my-1 h-px bg-zinc-200 dark:bg-zinc-600" />
+      <div className="my-1 h-px bg-zinc-700" />
 
       <button
         onClick={handleFitView}
-        className="flex h-8 w-8 items-center justify-center rounded text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-700"
+        className="flex h-8 w-8 items-center justify-center rounded text-zinc-300 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
         title="Fit to view"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
