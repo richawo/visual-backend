@@ -268,12 +268,12 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
         onDrop={handleDrop}
       >
         <div
-          className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
+          className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full transition-all duration-300 ${
             status === "error"
               ? "bg-red-500/20"
               : isDragging
-                ? "bg-violet-500/20"
-                : "bg-zinc-700/50"
+                ? "bg-violet-500/30 ring-2 ring-violet-400/50"
+                : "bg-violet-500/10 ring-1 ring-violet-400/20"
           }`}
         >
           {status === "reading" || status === "validating" || status === "uploading" ? (
@@ -312,17 +312,31 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             </svg>
           ) : (
             <svg
-              className={`h-6 w-6 ${isDragging ? "text-violet-400" : "text-zinc-400"}`}
+              className={`h-6 w-6 transition-all duration-300 ${
+                isDragging
+                  ? "text-violet-400 upload-icon-glow-active scale-110"
+                  : "text-violet-400/70 upload-icon-glow"
+              }`}
               fill="none"
-              stroke="currentColor"
               viewBox="0 0 24 24"
             >
+              {/* Circle */}
               <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
+                stroke="currentColor"
                 strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                strokeOpacity={0.5}
               />
+              {/* Arrow */}
+              <g className="animate-upload-float">
+                <path
+                  d="M16 12L12 8M12 8L8 12M12 8V16"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
             </svg>
           )}
         </div>
@@ -349,7 +363,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
               setStatus("idle");
               setError(null);
             }}
-            className="mt-4 text-sm text-red-400 underline hover:text-red-300"
+            className="cursor-pointer mt-4 text-sm text-red-400 underline hover:text-red-300"
           >
             Try again
           </button>
@@ -376,13 +390,13 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             <div className="flex gap-3">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-500"
+                className="cursor-pointer rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-500"
               >
                 Select Zip File
               </button>
               <button
                 onClick={() => document.getElementById("folder-input")?.click()}
-                className="rounded-lg border border-zinc-600 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-500 hover:bg-zinc-800"
+                className="cursor-pointer rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
               >
                 Select Folder
               </button>
@@ -402,7 +416,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
           : status === "error"
             ? "border-red-300 bg-red-50 dark:border-red-700 dark:bg-red-950"
             : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
-      }`}
+      } ${status === "idle" ? "cursor-pointer" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -455,17 +469,31 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
           </svg>
         ) : (
           <svg
-            className={`h-6 w-6 ${isDragging ? "text-blue-500" : "text-zinc-500"}`}
+            className={`h-6 w-6 transition-all duration-300 ${
+              isDragging
+                ? "text-blue-500 scale-110"
+                : "text-zinc-500"
+            }`}
             fill="none"
-            stroke="currentColor"
             viewBox="0 0 24 24"
           >
+            {/* Circle */}
             <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
+              stroke="currentColor"
               strokeWidth={2}
-              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              strokeOpacity={0.5}
             />
+            {/* Arrow */}
+            <g className="animate-upload-float">
+              <path
+                d="M16 12L12 8M12 8L8 12M12 8V16"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
           </svg>
         )}
       </div>
@@ -492,7 +520,7 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
             setStatus("idle");
             setError(null);
           }}
-          className="mt-4 text-sm text-red-600 underline hover:text-red-700 dark:text-red-400"
+          className="cursor-pointer mt-4 text-sm text-red-600 underline hover:text-red-700 dark:text-red-400"
         >
           Try again
         </button>
@@ -519,13 +547,13 @@ export function UploadZone({ variant = "default" }: UploadZoneProps) {
           <div className="flex gap-3">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              className="cursor-pointer rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Select Zip File
             </button>
             <button
               onClick={() => document.getElementById("folder-input")?.click()}
-              className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="cursor-pointer rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               Select Folder
             </button>

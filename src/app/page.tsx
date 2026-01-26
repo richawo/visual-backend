@@ -1,16 +1,20 @@
 "use client";
 
+import { useRef } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { UploadZone } from "@/components/upload/UploadZone";
 import { AuroraBackground } from "@/components/background/AuroraBackground";
 import { RecentProjectsToasts } from "@/components/projects/RecentProjectsToasts";
 import { Typewriter } from "@/components/ui/Typewriter";
+import { FlowArrow } from "@/components/ui/FlowArrow";
 import { Id } from "../../convex/_generated/dataModel";
 
 export default function Home() {
   const projects = useQuery(api.projects.list);
   const deleteProject = useMutation(api.projects.remove);
+  const uploadZoneRef = useRef<HTMLDivElement>(null);
+  const toastsRef = useRef<HTMLDivElement>(null);
 
   const handleDelete = async (
     e: React.MouseEvent,
@@ -22,6 +26,9 @@ export default function Home() {
       await deleteProject({ id: projectId });
     }
   };
+
+  // Only show the arrow when there are projects to connect to
+  const showArrow = projects && projects.length > 0;
 
   return (
     <div className="relative min-h-screen overflow-hidden">
@@ -50,13 +57,25 @@ export default function Home() {
             />
           </p>
 
-          <div className="mt-10">
+          <div ref={uploadZoneRef} className="mt-10">
             <UploadZone variant="centered" />
           </div>
         </div>
       </main>
 
-      <RecentProjectsToasts projects={projects} onDelete={handleDelete} />
+      <RecentProjectsToasts
+        projects={projects}
+        onDelete={handleDelete}
+        containerRef={toastsRef}
+      />
+
+      {showArrow && (
+        <FlowArrow
+          sourceRef={uploadZoneRef}
+          targetRef={toastsRef}
+          animated
+        />
+      )}
     </div>
   );
 }

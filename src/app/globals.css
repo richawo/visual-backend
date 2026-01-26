@@ -193,3 +193,53 @@ body {
 .animate-blink {
   animation: blink 1s step-end infinite;
 }
+
+/* Upload arrow animation */
+@keyframes upload-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-upload-float {
+  animation: upload-float 2s ease-in-out infinite;
+}
+
+/* Upload icon glow effect */
+.upload-icon-glow {
+  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.4));
+}
+
+.upload-icon-glow-active {
+  filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.6));
+}
+
+/* Flow arrow animations (React Flow style) */
+@keyframes flow-dash {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes arrow-pulse {
+  0%, 100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-flow-dash {
+  animation: flow-dash 0.8s linear infinite;
+}
+
+.animate-arrow-pulse {
+  animation: arrow-pulse 1.5s ease-in-out infinite;
+}

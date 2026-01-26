@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, RefObject } from "react";
 import { Id } from "../../../convex/_generated/dataModel";
 
 interface Project {
@@ -15,9 +15,10 @@ interface Project {
 interface RecentProjectsToastsProps {
   projects: Project[] | undefined;
   onDelete: (e: React.MouseEvent, projectId: Id<"projects">) => void;
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
-export function RecentProjectsToasts({ projects, onDelete }: RecentProjectsToastsProps) {
+export function RecentProjectsToasts({ projects, onDelete, containerRef }: RecentProjectsToastsProps) {
   const [loadingTooLong, setLoadingTooLong] = useState(false);
 
   useEffect(() => {
@@ -81,13 +82,16 @@ export function RecentProjectsToasts({ projects, onDelete }: RecentProjectsToast
   const remainingCount = projects.length - 3;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex max-h-[calc(100vh-6rem)] flex-col gap-3">
+    <div
+      ref={containerRef}
+      className="fixed bottom-6 right-6 z-50 flex max-h-[calc(100vh-6rem)] flex-col gap-3"
+    >
       <div className="flex flex-col gap-3">
         {displayedProjects.map((project) => (
           <Link
             key={project._id}
             href={`/project/${project._id}`}
-            className="group glass-dark flex items-center justify-between rounded-xl p-4 transition-all duration-200 hover:-translate-x-1 hover:bg-zinc-800/70 hover:shadow-lg hover:shadow-violet-500/10"
+            className="group glass-dark flex items-center justify-between rounded-xl p-4 transition-all duration-200 hover:scale-[1.01] hover:bg-zinc-800/70 hover:shadow-lg hover:shadow-violet-500/10"
           >
             <div className="flex items-center gap-3">
               {/* Status indicator */}
@@ -116,7 +120,7 @@ export function RecentProjectsToasts({ projects, onDelete }: RecentProjectsToast
             {/* Delete button */}
             <button
               onClick={(e) => onDelete(e, project._id)}
-              className="ml-2 rounded-lg p-1.5 text-zinc-500 opacity-0 transition-all hover:bg-zinc-700 hover:text-red-400 group-hover:opacity-100"
+              className="cursor-pointer ml-2 rounded-lg p-1.5 text-zinc-500 opacity-0 transition-all hover:bg-zinc-700 hover:text-red-400 group-hover:opacity-100"
               title="Delete project"
             >
               <svg
@@ -141,7 +145,7 @@ export function RecentProjectsToasts({ projects, onDelete }: RecentProjectsToast
       {remainingCount > 0 && (
         <Link
           href="/projects"
-          className="glass-dark rounded-xl p-3 text-center text-sm text-zinc-400 transition-all duration-200 hover:-translate-x-1 hover:bg-zinc-800/70 hover:text-violet-300 hover:shadow-lg hover:shadow-violet-500/10"
+          className="glass-dark rounded-xl p-3 text-center text-sm text-zinc-400 transition-all duration-200 hover:scale-[1.01] hover:bg-zinc-800/70 hover:text-violet-300 hover:shadow-lg hover:shadow-violet-500/10"
         >
           +{remainingCount} more project{remainingCount > 1 ? "s" : ""}
         </Link>
