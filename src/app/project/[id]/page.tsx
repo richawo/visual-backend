@@ -19,6 +19,235 @@ interface AnalysisState {
   progress?: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnalysisResult = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type MutationFn = (...args: any[]) => Promise<any>;
+
+/** Create function nodes and return a mapping from function identifiers to node IDs */
+async function createFunctionNodes(
+  result: AnalysisResult,
+  projectId: Id<"projects">,
+  createNodes: MutationFn
+): Promise<{ nodeIdMap: Map<string, Id<"nodes">>; nodeIds: Id<"nodes">[] }> {
+  const nodeIdMap = new Map<string, Id<"nodes">>();
+
+  // Build dbOperations map keyed by filePath:functionName
+  const dbOpsMap = new Map<string, Array<{ operation: "query" | "get" | "insert" | "patch" | "delete" | "replace"; table?: string; lineNumber: number }>>();
+  if (result.dbOperations) {
+    for (const op of result.dbOperations) {
+      const key = `${op.filePath}:${op.functionName}`;
+      if (!dbOpsMap.has(key)) dbOpsMap.set(key, []);
+      dbOpsMap.get(key)!.push({
+        operation: op.operation,
+        table: op.table,
+        lineNumber: op.lineNumber,
+      });
+    }
+  }
+
+  // Calculate positions using dagre layout
+  const positions = calculateNodePositions(result.functions, result.calls);
+
+  // Prepare nodes for batch creation
+  const nodesToCreate = result.functions.map(
+    (fn: {
+      name: string;
+      filePath: string;
+      lineNumber: number;
+      type: string;
+      args?: string;
+      returns?: string;
+    }) => {
+      const key = `${fn.filePath}:${fn.name}`;
+      const position = positions.get(key) || { x: 100, y: 100 };
+      const dbOps = dbOpsMap.get(key);
+
+      return {
+        projectId,
+        name: fn.name,
+        filePath: fn.filePath,
+        lineNumber: fn.lineNumber,
+        type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper" | "component",
+        position,
+        args: fn.args,
+        returns: fn.returns,
+        ...(dbOps && dbOps.length > 0 ? { dbOperations: dbOps } : {}),
+      };
+    }
+  );
+
+  const nodeIds = await createNodes({ nodes: nodesToCreate });
+
+  // Map function identifiers to node IDs
+  result.functions.forEach(
+    (fn: { name: string; filePath: string }, index: number) => {
+      const key = `${fn.filePath}:${fn.name}`;
+      nodeIdMap.set(key, nodeIds[index] as Id<"nodes">);
+
+      const moduleName = fn.filePath
+        .replace(/^\/?(convex\/)?/, "")
+        .replace(/\.(ts|tsx)$/, "");
+      nodeIdMap.set(`${moduleName}:${fn.name}`, nodeIds[index] as Id<"nodes">);
+    }
+  );
+
+  return { nodeIdMap, nodeIds: nodeIds as Id<"nodes">[] };
+}
+
+/** Create edges between function nodes based on resolved calls */
+async function createFunctionEdges(
+  result: AnalysisResult,
+  nodeIdMap: Map<string, Id<"nodes">>,
+  projectId: Id<"projects">,
+  createEdges: MutationFn
+): Promise<void> {
+  const edgesToCreate: {
+    projectId: Id<"projects">;
+    sourceNodeId: Id<"nodes">;
+    targetNodeId: Id<"nodes">;
+    type: "calls" | "queries" | "mutates" | "schedules" | "uses";
+    label?: string;
+  }[] = [];
+
+  for (const call of result.calls) {
+    const sourceKey = `${call.filePath}:${call.from}`;
+    const sourceNodeId = nodeIdMap.get(sourceKey);
+
+    const targetMatch = call.to.match(/^(?:api|internal)\.(\w+)\.(\w+)$/);
+
+    if (targetMatch && sourceNodeId) {
+      const [, module, funcName] = targetMatch;
+      const targetKey = `${module}:${funcName}`;
+      const targetNodeId = nodeIdMap.get(targetKey);
+
+      if (targetNodeId) {
+        edgesToCreate.push({
+          projectId,
+          sourceNodeId,
+          targetNodeId,
+          type: call.type === "scheduler" ? "schedules" : "calls",
+          label: call.type,
+        });
+      }
+    }
+  }
+
+  if (edgesToCreate.length > 0) {
+    await createEdges({ edges: edgesToCreate });
+  }
+}
+
+/** Create component nodes (React components using Convex hooks) and their edges to backend functions */
+async function createComponentNodesAndEdges(
+  result: AnalysisResult,
+  nodeIdMap: Map<string, Id<"nodes">>,
+  projectId: Id<"projects">,
+  createNodes: MutationFn,
+  createEdges: MutationFn
+): Promise<void> {
+  if (!result.components || result.components.length === 0) return;
+
+  const componentNodesToCreate = result.components.map(
+    (comp: { name: string; filePath: string; lineNumber: number }, index: number) => ({
+      projectId,
+      name: comp.name,
+      filePath: comp.filePath,
+      lineNumber: comp.lineNumber,
+      type: "component" as const,
+      position: { x: -300, y: index * 120 },
+    })
+  );
+
+  const componentNodeIds = await createNodes({ nodes: componentNodesToCreate });
+
+  const componentIdMap = new Map<string, Id<"nodes">>();
+  result.components.forEach(
+    (comp: { name: string; filePath: string }, index: number) => {
+      const key = `${comp.filePath}:${comp.name}`;
+      componentIdMap.set(key, componentNodeIds[index] as Id<"nodes">);
+    }
+  );
+
+  if (!result.componentCalls || result.componentCalls.length === 0) return;
+
+  const componentEdgesToCreate: {
+    projectId: Id<"projects">;
+    sourceNodeId: Id<"nodes">;
+    targetNodeId: Id<"nodes">;
+    type: "calls" | "queries" | "mutates" | "schedules" | "uses";
+    label?: string;
+  }[] = [];
+
+  for (const call of result.componentCalls) {
+    const componentKey = `${call.componentFile}:${call.componentName}`;
+    const componentNodeId = componentIdMap.get(componentKey);
+
+    const apiMatch = call.apiReference.match(/^api\.(\w+)\.(\w+)/);
+    if (apiMatch && componentNodeId) {
+      const [, module, funcName] = apiMatch;
+      const targetKey = `${module}:${funcName}`;
+      const targetNodeId = nodeIdMap.get(targetKey);
+
+      if (targetNodeId) {
+        componentEdgesToCreate.push({
+          projectId,
+          sourceNodeId: componentNodeId,
+          targetNodeId,
+          type: "uses",
+          label: call.hookType,
+        });
+      }
+    }
+  }
+
+  if (componentEdgesToCreate.length > 0) {
+    await createEdges({ edges: componentEdgesToCreate });
+  }
+}
+
+/** Fire non-blocking LLM summarization for group nodes */
+function triggerGroupSummarization(
+  result: AnalysisResult,
+  projectId: Id<"projects">,
+  createGroupSummaries: MutationFn
+): void {
+  (async () => {
+    try {
+      const groups = result.functions.reduce((acc: Record<string, { filePath: string; functionNames: string[]; functionTypes: string[] }>, fn: { filePath: string; name: string; type: string }) => {
+        if (!acc[fn.filePath]) {
+          acc[fn.filePath] = { filePath: fn.filePath, functionNames: [], functionTypes: [] };
+        }
+        acc[fn.filePath].functionNames.push(fn.name);
+        acc[fn.filePath].functionTypes.push(fn.type);
+        return acc;
+      }, {});
+
+      const res = await fetch("/api/summarize-groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groups: Object.values(groups) }),
+      });
+
+      if (res.ok) {
+        const { summaries } = await res.json();
+        const entries = Object.entries(summaries);
+        if (entries.length > 0) {
+          await createGroupSummaries({
+            summaries: entries.map(([filePath, summary]) => ({
+              projectId,
+              filePath,
+              summary: summary as string,
+            })),
+          });
+        }
+      }
+    } catch (e) {
+      console.error("Group summarization failed (non-critical):", e);
+    }
+  })();
+}
+
 export default function ProjectPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -173,18 +402,13 @@ export default function ProjectPage() {
   );
 
   const runAnalysis = useCallback(async () => {
-    // Check if files exist in sessionStorage
     const filesJson = sessionStorage.getItem(`project-files-${projectId}`);
-    if (!filesJson) {
-      return; // No files to analyze
-    }
+    if (!filesJson) return;
 
     const files = JSON.parse(filesJson);
-
     setAnalysisState({ status: "analyzing", message: "Parsing TypeScript files..." });
 
     try {
-      // Call the analyze API
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -197,194 +421,33 @@ export default function ProjectPage() {
       }
 
       const { result, summary } = await response.json();
-
       setAnalysisState({
         status: "saving",
         message: `Found ${summary.totalFunctions} functions. Saving to database...`,
       });
 
-      // Create a map to track node IDs by function identifier
-      const nodeIdMap = new Map<string, Id<"nodes">>();
-
-      // Build dbOperations map keyed by filePath:functionName
-      const dbOpsMap = new Map<string, Array<{ operation: "query" | "get" | "insert" | "patch" | "delete" | "replace"; table?: string; lineNumber: number }>>();
-      if (result.dbOperations) {
-        for (const op of result.dbOperations) {
-          const key = `${op.filePath}:${op.functionName}`;
-          if (!dbOpsMap.has(key)) dbOpsMap.set(key, []);
-          dbOpsMap.get(key)!.push({
-            operation: op.operation,
-            table: op.table,
-            lineNumber: op.lineNumber,
-          });
-        }
-      }
-
-      // Calculate positions using dagre layout
-      const positions = calculateNodePositions(result.functions, result.calls);
-
-      // Prepare nodes for batch creation
-      const nodesToCreate = result.functions.map(
-        (fn: {
-          name: string;
-          filePath: string;
-          lineNumber: number;
-          type: string;
-          args?: string;
-          returns?: string;
-        }) => {
-          const key = `${fn.filePath}:${fn.name}`;
-          const position = positions.get(key) || { x: 100, y: 100 };
-          const dbOps = dbOpsMap.get(key);
-
-          return {
-            projectId,
-            name: fn.name,
-            filePath: fn.filePath,
-            lineNumber: fn.lineNumber,
-            type: fn.type as "query" | "mutation" | "action" | "internalQuery" | "internalMutation" | "internalAction" | "helper" | "component",
-            position,
-            args: fn.args,
-            returns: fn.returns,
-            ...(dbOps && dbOps.length > 0 ? { dbOperations: dbOps } : {}),
-          };
-        }
-      );
-
-      // Create all nodes
-      const nodeIds = await createNodes({ nodes: nodesToCreate });
-
-      // Map function identifiers to node IDs
-      result.functions.forEach(
-        (fn: { name: string; filePath: string }, index: number) => {
-          const key = `${fn.filePath}:${fn.name}`;
-          nodeIdMap.set(key, nodeIds[index] as Id<"nodes">);
-
-          // Also map by module:function format (e.g., "users:get")
-          // Handle paths like "/convex/users.ts" or "convex/users.ts"
-          const moduleName = fn.filePath
-            .replace(/^\/?(convex\/)?/, "") // Remove leading slash and convex/
-            .replace(/\.(ts|tsx)$/, "");     // Remove extension
-          nodeIdMap.set(`${moduleName}:${fn.name}`, nodeIds[index] as Id<"nodes">);
-        }
-      );
-
-      // Create edges from function calls
-      const edgesToCreate: {
-        projectId: Id<"projects">;
-        sourceNodeId: Id<"nodes">;
-        targetNodeId: Id<"nodes">;
-        type: "calls" | "queries" | "mutates" | "schedules" | "uses";
-        label?: string;
-      }[] = [];
-
-      for (const call of result.calls) {
-        // Find source node
-        const sourceKey = `${call.filePath}:${call.from}`;
-        const sourceNodeId = nodeIdMap.get(sourceKey);
-
-        // Parse target reference (e.g., "api.users.get" or "internal.notifications.create")
-        const targetMatch = call.to.match(/^(?:api|internal)\.(\w+)\.(\w+)$/);
-
-        if (targetMatch && sourceNodeId) {
-          const [, module, funcName] = targetMatch;
-          const targetKey = `${module}:${funcName}`;
-          const targetNodeId = nodeIdMap.get(targetKey);
-
-          if (targetNodeId) {
-            edgesToCreate.push({
-              projectId,
-              sourceNodeId,
-              targetNodeId,
-              type: call.type === "scheduler" ? "schedules" : "calls",
-              label: call.type,
-            });
-          }
-        }
-      }
-
-      if (edgesToCreate.length > 0) {
-        await createEdges({ edges: edgesToCreate });
-      }
+      // Create function nodes, edges, snippets, and component links
+      const { nodeIdMap, nodeIds } = await createFunctionNodes(result, projectId, createNodes);
+      await createFunctionEdges(result, nodeIdMap, projectId, createEdges);
 
       // Create code snippets
       const snippetsToCreate = result.functions.map(
         (fn: { code: string }, index: number) => ({
-          nodeId: nodeIds[index] as Id<"nodes">,
+          nodeId: nodeIds[index],
           code: fn.code,
         })
       );
-
       if (snippetsToCreate.length > 0) {
         await createSnippets({ snippets: snippetsToCreate });
       }
 
-      // Create component nodes (UI components that use Convex hooks)
-      if (result.components && result.components.length > 0) {
-        const componentNodesToCreate = result.components.map(
-          (comp: { name: string; filePath: string; lineNumber: number }, index: number) => ({
-            projectId,
-            name: comp.name,
-            filePath: comp.filePath,
-            lineNumber: comp.lineNumber,
-            type: "component" as const,
-            position: { x: -300, y: index * 120 }, // Position components to the left
-          })
-        );
+      await createComponentNodesAndEdges(result, nodeIdMap, projectId, createNodes, createEdges);
 
-        const componentNodeIds = await createNodes({ nodes: componentNodesToCreate });
-
-        // Map component names to node IDs
-        const componentIdMap = new Map<string, Id<"nodes">>();
-        result.components.forEach(
-          (comp: { name: string; filePath: string }, index: number) => {
-            const key = `${comp.filePath}:${comp.name}`;
-            componentIdMap.set(key, componentNodeIds[index] as Id<"nodes">);
-          }
-        );
-
-        // Create edges from components to backend functions
-        if (result.componentCalls && result.componentCalls.length > 0) {
-          const componentEdgesToCreate: typeof edgesToCreate = [];
-
-          for (const call of result.componentCalls) {
-            const componentKey = `${call.componentFile}:${call.componentName}`;
-            const componentNodeId = componentIdMap.get(componentKey);
-
-            // Parse API reference (e.g., "api.users.get")
-            const apiMatch = call.apiReference.match(/^api\.(\w+)\.(\w+)/);
-            if (apiMatch && componentNodeId) {
-              const [, module, funcName] = apiMatch;
-              const targetKey = `${module}:${funcName}`;
-              const targetNodeId = nodeIdMap.get(targetKey);
-
-              if (targetNodeId) {
-                componentEdgesToCreate.push({
-                  projectId,
-                  sourceNodeId: componentNodeId,
-                  targetNodeId,
-                  type: "uses",
-                  label: call.hookType,
-                });
-              }
-            }
-          }
-
-          if (componentEdgesToCreate.length > 0) {
-            await createEdges({ edges: componentEdgesToCreate });
-          }
-        }
-      }
-
-      // Update project status
       await updateProjectStatus({
         id: projectId,
         status: "ready",
         fileCount: summary.files.length,
       });
-
-      // Keep files available for download modified code (Gap 4)
-      // sessionStorage files are preserved until user navigates away
 
       // Store analysis result and nodeIdMap for frontend code modifier
       try {
@@ -392,10 +455,8 @@ export default function ProjectPage() {
           componentCalls: result.componentCalls || [],
           components: result.components || [],
         }));
-        // Build a map from apiReference to nodeId
         const apiRefToNodeId: Record<string, string> = {};
         for (const [key, id] of nodeIdMap.entries()) {
-          // Convert module:func keys to api.module.func format
           if (key.includes(":") && !key.includes("/")) {
             const [mod, fn] = key.split(":");
             apiRefToNodeId[`api.${mod}.${fn}`] = id;
@@ -411,41 +472,7 @@ export default function ProjectPage() {
         message: `Analysis complete! Found ${summary.totalFunctions} functions.`,
       });
 
-      // Fire non-blocking LLM summarization for group nodes
-      (async () => {
-        try {
-          const groups = result.functions.reduce((acc: Record<string, { filePath: string; functionNames: string[]; functionTypes: string[] }>, fn: { filePath: string; name: string; type: string }) => {
-            if (!acc[fn.filePath]) {
-              acc[fn.filePath] = { filePath: fn.filePath, functionNames: [], functionTypes: [] };
-            }
-            acc[fn.filePath].functionNames.push(fn.name);
-            acc[fn.filePath].functionTypes.push(fn.type);
-            return acc;
-          }, {});
-
-          const res = await fetch("/api/summarize-groups", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ groups: Object.values(groups) }),
-          });
-
-          if (res.ok) {
-            const { summaries } = await res.json();
-            const entries = Object.entries(summaries);
-            if (entries.length > 0) {
-              await createGroupSummaries({
-                summaries: entries.map(([filePath, summary]) => ({
-                  projectId,
-                  filePath,
-                  summary: summary as string,
-                })),
-              });
-            }
-          }
-        } catch (e) {
-          console.error("Group summarization failed (non-critical):", e);
-        }
-      })();
+      triggerGroupSummarization(result, projectId, createGroupSummaries);
     } catch (error) {
       console.error("Analysis error:", error);
 

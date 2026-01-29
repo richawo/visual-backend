@@ -1,5 +1,6 @@
-import { SourceFile, Node, SyntaxKind } from "ts-morph";
+import { SourceFile, Node } from "ts-morph";
 import { FunctionCall, AnalyzedFunction } from "./types";
+import { getEndLine } from "./utils";
 
 /**
  * Find all function calls (ctx.runQuery, ctx.runMutation, ctx.runAction, ctx.scheduler)
@@ -32,7 +33,7 @@ export function findFunctionCalls(
 
       if (!parentFunction) return;
 
-      // Check for ctx.runQuery, ctx.runMutation, ctx.runAction
+      // Check for ctx.runQuery, ctx.runMutation, ctx.runAction, ctx.scheduler
       if (Node.isPropertyAccessExpression(expression)) {
         const objectText = expression.getExpression().getText();
         const methodName = expression.getName();
@@ -85,64 +86,10 @@ export function findFunctionCalls(
           }
         }
       }
-
-      // Check for nested property access: ctx.scheduler.runAfter
-      if (Node.isPropertyAccessExpression(expression)) {
-        const fullText = expression.getText();
-
-        if (
-          fullText === "ctx.scheduler.runAfter" ||
-          fullText === "ctx.scheduler.runAt"
-        ) {
-          const args = node.getArguments();
-          if (args.length >= 2) {
-            const targetRef = args[1].getText();
-            calls.push({
-              from: parentFunction.name,
-              to: targetRef,
-              type: "scheduler",
-              filePath,
-              lineNumber,
-            });
-          }
-        }
-      }
     }
   });
 
   return calls;
-}
-
-/**
- * Get the end line of a function definition
- */
-function getEndLine(sourceFile: SourceFile, startLine: number): number {
-  // Find the node at the start line
-  const text = sourceFile.getFullText();
-  const lines = text.split("\n");
-
-  let braceCount = 0;
-  let started = false;
-
-  for (let i = startLine - 1; i < lines.length; i++) {
-    const line = lines[i];
-
-    for (const char of line) {
-      if (char === "{" || char === "(") {
-        braceCount++;
-        started = true;
-      } else if (char === "}" || char === ")") {
-        braceCount--;
-      }
-    }
-
-    // Found the end of the function
-    if (started && braceCount === 0) {
-      return i + 1;
-    }
-  }
-
-  return lines.length;
 }
 
 /**

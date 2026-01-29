@@ -3,6 +3,7 @@
 import { useEffect, useState, RefObject } from "react";
 import { Id } from "../../../convex/_generated/dataModel";
 import { TransitionLink } from "@/components/ui/TransitionLink";
+import { formatDate } from "@/lib/utils";
 
 interface Project {
   _id: Id<"projects">;
@@ -33,15 +34,6 @@ export function RecentProjectsToasts({ projects, onDelete, containerRef }: Recen
 
     return () => clearTimeout(timer);
   }, [projects]);
-
-  const formatDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
 
   if (projects === undefined) {
     if (loadingTooLong) {

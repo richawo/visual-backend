@@ -1,5 +1,5 @@
 import dagre from "dagre";
-import type { ConvexNode, ConvexEdge } from "./types";
+import type { Node, Edge } from "@xyflow/react";
 
 interface LayoutOptions {
   direction?: "TB" | "BT" | "LR" | "RL"; // Top-Bottom, Bottom-Top, Left-Right, Right-Left
@@ -17,14 +17,18 @@ const DEFAULT_OPTIONS: Required<LayoutOptions> = {
   rankSpacing: 100,
 };
 
+// Minimum data shape required for layout (filePath needed for grouped layout)
+type LayoutableData = { filePath: string } & Record<string, unknown>;
+type LayoutableNode = Node<LayoutableData>;
+
 /**
  * Apply Dagre layout algorithm to position nodes in a hierarchical graph
  */
-export function applyDagreLayout(
-  nodes: ConvexNode[],
-  edges: ConvexEdge[],
+export function applyDagreLayout<T extends LayoutableNode>(
+  nodes: T[],
+  edges: Edge[],
   options: LayoutOptions = {}
-): ConvexNode[] {
+): T[] {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   // Create a new directed graph
@@ -81,15 +85,15 @@ export function applyDagreLayout(
  * Apply layout with grouping by file
  * Nodes in the same file are placed closer together
  */
-export function applyGroupedLayout(
-  nodes: ConvexNode[],
-  edges: ConvexEdge[],
+export function applyGroupedLayout<T extends LayoutableNode>(
+  nodes: T[],
+  edges: Edge[],
   options: LayoutOptions = {}
-): ConvexNode[] {
+): T[] {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   // Group nodes by file
-  const nodesByFile = new Map<string, ConvexNode[]>();
+  const nodesByFile = new Map<string, T[]>();
   for (const node of nodes) {
     const filePath = node.data.filePath;
     if (!nodesByFile.has(filePath)) {
@@ -147,7 +151,7 @@ export function applyGroupedLayout(
   dagre.layout(fileGraph);
 
   // Position nodes within their file groups
-  const positionedNodes: ConvexNode[] = [];
+  const positionedNodes: T[] = [];
 
   for (const [filePath, fileNodes] of nodesByFile) {
     const groupPos = fileGraph.node(filePath);
@@ -180,10 +184,10 @@ export function applyGroupedLayout(
 /**
  * Simple grid layout when no hierarchy exists
  */
-export function applyGridLayout(
-  nodes: ConvexNode[],
+export function applyGridLayout<T extends LayoutableNode>(
+  nodes: T[],
   options: LayoutOptions = {}
-): ConvexNode[] {
+): T[] {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   const cols = Math.ceil(Math.sqrt(nodes.length));
@@ -200,11 +204,11 @@ export function applyGridLayout(
 /**
  * Auto-select the best layout based on graph characteristics
  */
-export function autoLayout(
-  nodes: ConvexNode[],
-  edges: ConvexEdge[],
+export function autoLayout<T extends LayoutableNode>(
+  nodes: T[],
+  edges: Edge[],
   options: LayoutOptions = {}
-): ConvexNode[] {
+): T[] {
   // If no edges, use grid layout
   if (edges.length === 0) {
     return applyGridLayout(nodes, options);

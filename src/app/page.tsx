@@ -55,7 +55,7 @@ export default function Home() {
           </p>
 
           <div ref={uploadZoneRef} className="mt-10">
-            <UploadZone variant="centered" />
+            <UploadZone />
           </div>
         </div>
       </main>

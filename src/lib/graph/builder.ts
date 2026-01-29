@@ -1,8 +1,8 @@
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Doc } from "../../../convex/_generated/dataModel";
 import type { ConvexNode, ConvexEdge, ConvexNodeType, ConvexEdgeType } from "./types";
 import type { GroupNodeData } from "@/components/nodes/GroupNode";
 import type { Workflow } from "./workflow-detector";
-import type { Node, Edge } from "@xyflow/react";
+import type { Node } from "@xyflow/react";
 import { EDGE_STYLES } from "./types";
 import { autoLayout, applyDagreLayout } from "./layout";
 import { groupNodesByFile, getFileName } from "./grouper";
@@ -196,6 +196,48 @@ export function getGraphStats(nodes: ConvexNode[], edges: ConvexEdge[]) {
 export type GroupNode = Node<GroupNodeData, "group">;
 
 /**
+ * Aggregate type counts and DB operation summaries for a group of nodes
+ */
+function aggregateGroupData(nodes: ConvexNode[]): {
+  typeCounts: Record<ConvexNodeType, number>;
+  dbOperationsSummary?: { reads: number; writes: number; deletes: number; tables: string[] };
+} {
+  const typeCounts: Record<ConvexNodeType, number> = {
+    query: 0,
+    mutation: 0,
+    action: 0,
+    internalQuery: 0,
+    internalMutation: 0,
+    internalAction: 0,
+    httpAction: 0,
+    helper: 0,
+    component: 0,
+  };
+
+  let reads = 0, writes = 0, deletes = 0;
+  const tablesSet = new Set<string>();
+
+  for (const node of nodes) {
+    typeCounts[node.data.type]++;
+
+    if (node.data.dbOperations) {
+      for (const op of node.data.dbOperations) {
+        if (op.operation === "query" || op.operation === "get") reads++;
+        else if (op.operation === "insert" || op.operation === "patch" || op.operation === "replace") writes++;
+        else if (op.operation === "delete") deletes++;
+        if (op.table) tablesSet.add(op.table);
+      }
+    }
+  }
+
+  const dbOperationsSummary = (reads > 0 || writes > 0 || deletes > 0)
+    ? { reads, writes, deletes, tables: Array.from(tablesSet) }
+    : undefined;
+
+  return { typeCounts, dbOperationsSummary };
+}
+
+/**
  * Build a grouped view where files are collapsed into single nodes
  */
 export function buildGroupedGraph(
@@ -216,41 +258,11 @@ export function buildGroupedGraph(
   let xOffset = 0;
   for (const [filePath, nodes] of grouped) {
     const groupId = `group-${filePath}`;
-
-    // Count function types in this group
-    const typeCounts: Record<ConvexNodeType, number> = {
-      query: 0,
-      mutation: 0,
-      action: 0,
-      internalQuery: 0,
-      internalMutation: 0,
-      internalAction: 0,
-      httpAction: 0,
-      helper: 0,
-      component: 0,
-    };
-
-    // Aggregate DB operations
-    let reads = 0, writes = 0, deletes = 0;
-    const tablesSet = new Set<string>();
+    const { typeCounts, dbOperationsSummary } = aggregateGroupData(nodes);
 
     for (const node of nodes) {
-      typeCounts[node.data.type]++;
       nodeIdToGroupId.set(node.id, groupId);
-
-      if (node.data.dbOperations) {
-        for (const op of node.data.dbOperations) {
-          if (op.operation === "query" || op.operation === "get") reads++;
-          else if (op.operation === "insert" || op.operation === "patch" || op.operation === "replace") writes++;
-          else if (op.operation === "delete") deletes++;
-          if (op.table) tablesSet.add(op.table);
-        }
-      }
     }
-
-    const dbOperationsSummary = (reads > 0 || writes > 0 || deletes > 0)
-      ? { reads, writes, deletes, tables: Array.from(tablesSet) }
-      : undefined;
 
     groupNodes.push({
       id: groupId,
@@ -270,57 +282,46 @@ export function buildGroupedGraph(
     xOffset += 320; // Space between group nodes
   }
 
-  // Build edges between groups (aggregate edges)
-  const groupEdges: ConvexEdge[] = [];
-  const seenEdges = new Set<string>();
-
-  for (const edgeDoc of edgeDocs) {
-    const sourceGroupId = nodeIdToGroupId.get(edgeDoc.sourceNodeId);
-    const targetGroupId = nodeIdToGroupId.get(edgeDoc.targetNodeId);
-
-    // Only add edge if connecting different groups
-    if (sourceGroupId && targetGroupId && sourceGroupId !== targetGroupId) {
-      const edgeKey = `${sourceGroupId}-${targetGroupId}`;
-
-      if (!seenEdges.has(edgeKey)) {
-        seenEdges.add(edgeKey);
-
-        // Count how many edges exist between these groups
-        const count = edgeDocs.filter((e) => {
-          const sGroup = nodeIdToGroupId.get(e.sourceNodeId);
-          const tGroup = nodeIdToGroupId.get(e.targetNodeId);
-          return sGroup === sourceGroupId && tGroup === targetGroupId;
-        }).length;
-
-        groupEdges.push({
-          id: `group-edge-${groupEdges.length}`,
-          source: sourceGroupId,
-          target: targetGroupId,
-          type: "smoothstep",
-          animated: false,
-          style: {
-            stroke: "#6b7280",
-            strokeWidth: Math.min(2 + count, 6), // Thicker for more connections
-          },
-          label: count > 1 ? `${count}` : undefined,
-          labelStyle: {
-            fontSize: 10,
-            fontWeight: 600,
-          },
-          data: {
-            type: "calls" as ConvexEdgeType,
-            label: count > 1 ? `${count} calls` : undefined,
-          },
-        });
-      }
+  // Pre-compute edge counts between groups in a single pass (O(E) instead of O(G² × E))
+  const edgeCountMap = new Map<string, number>();
+  for (const e of edgeDocs) {
+    const s = nodeIdToGroupId.get(e.sourceNodeId);
+    const t = nodeIdToGroupId.get(e.targetNodeId);
+    if (s && t && s !== t) {
+      const key = `${s}-${t}`;
+      edgeCountMap.set(key, (edgeCountMap.get(key) || 0) + 1);
     }
   }
 
-  // Apply layout to group nodes
-  const layoutedGroupNodes = autoLayout(
-    groupNodes as unknown as ConvexNode[],
-    groupEdges
-  ) as unknown as GroupNode[];
+  // Build edges between groups
+  const groupEdges: ConvexEdge[] = [];
+  for (const [edgeKey, count] of edgeCountMap) {
+    const [sourceGroupId, targetGroupId] = edgeKey.split("-");
+
+    groupEdges.push({
+      id: `group-edge-${groupEdges.length}`,
+      source: sourceGroupId,
+      target: targetGroupId,
+      type: "smoothstep",
+      animated: false,
+      style: {
+        stroke: "#6b7280",
+        strokeWidth: Math.min(2 + count, 6), // Thicker for more connections
+      },
+      label: count > 1 ? `${count}` : undefined,
+      labelStyle: {
+        fontSize: 10,
+        fontWeight: 600,
+      },
+      data: {
+        type: "calls" as ConvexEdgeType,
+        label: count > 1 ? `${count} calls` : undefined,
+      },
+    });
+  }
+
+  // Apply layout to group nodes (no unsafe cast needed - layout is now generic)
+  const layoutedGroupNodes = autoLayout(groupNodes, groupEdges);
 
   return { nodes: layoutedGroupNodes, edges: groupEdges };
 }
@@ -346,7 +347,7 @@ export function buildPartiallyExpandedGraph(
   const visibleNodeIds = new Set<string>();
 
   let xOffset = 0;
-  let yOffset = 0;
+  const yOffset = 0;
 
   for (const [filePath, nodes] of grouped) {
     const groupId = `group-${filePath}`;
@@ -370,38 +371,11 @@ export function buildPartiallyExpandedGraph(
       xOffset += maxX + 400;
     } else {
       // This group is collapsed - show group node
-      const typeCounts: Record<ConvexNodeType, number> = {
-        query: 0,
-        mutation: 0,
-        action: 0,
-        internalQuery: 0,
-        internalMutation: 0,
-        internalAction: 0,
-        httpAction: 0,
-        helper: 0,
-        component: 0,
-      };
-
-      let reads = 0, writes = 0, deletes = 0;
-      const tablesSet = new Set<string>();
+      const { typeCounts, dbOperationsSummary } = aggregateGroupData(nodes);
 
       for (const node of nodes) {
-        typeCounts[node.data.type]++;
         nodeIdToGroupId.set(node.id, groupId);
-
-        if (node.data.dbOperations) {
-          for (const op of node.data.dbOperations) {
-            if (op.operation === "query" || op.operation === "get") reads++;
-            else if (op.operation === "insert" || op.operation === "patch" || op.operation === "replace") writes++;
-            else if (op.operation === "delete") deletes++;
-            if (op.table) tablesSet.add(op.table);
-          }
-        }
       }
-
-      const dbOperationsSummary = (reads > 0 || writes > 0 || deletes > 0)
-        ? { reads, writes, deletes, tables: Array.from(tablesSet) }
-        : undefined;
 
       resultNodes.push({
         id: groupId,

@@ -5,6 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import Link from "next/link";
 import { TransitionLink } from "@/components/ui/TransitionLink";
 import { Id } from "../../../convex/_generated/dataModel";
+import { formatDate } from "@/lib/utils";
 
 export default function ProjectsPage() {
   const projects = useQuery(api.projects.list);
@@ -19,16 +20,6 @@ export default function ProjectsPage() {
     if (confirm("Are you sure you want to delete this project?")) {
       await deleteProject({ id: projectId });
     }
-  };
-
-  const formatDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   };
 
   return (
